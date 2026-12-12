@@ -11,6 +11,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   wrote each open Canlı Akış stream's `live.close` audit afterwards, on a new connection that
   nobody closed; an audit still pending when the process ended was lost. The stop now waits for
   these audits, at most 2 s, and then disposes of the connections.
+- **The web interface uses react-router 7.18.7** (#358): fixes GHSA-qhgm-jj2j-75wj and
+  GHSA-2rq8-3rm6-2w8f, rated High by the build's vulnerability scan.
 
 ### Changed
 - **The worker no longer fsyncs its status file** (#328). `state\worker-status.json` is a
