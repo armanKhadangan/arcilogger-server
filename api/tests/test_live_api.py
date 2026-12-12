@@ -906,7 +906,9 @@ def test_a_close_audit_still_held_at_its_limit_is_left_and_named(
 
     def holding(self: Hub, stream: Any, reason: str) -> None:
         entered.set()
-        released.wait(20)
+        # Below LiveServer's 20 s join: a stop that waits for the audit without its limit fails
+        # here in about 10 s instead of hanging until the join gives up.
+        released.wait(10)
         returned.append(time.monotonic())
 
     wound: list[float] = []
