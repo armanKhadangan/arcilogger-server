@@ -5,14 +5,17 @@ Parse budget (``parse_skipped`` for streams on the folder and sender only, ``par
 drops for the others), the byte pre-filter, rate and queue drops counted exactly, a file far
 ahead skipped with its lines counted (``behind``), the midnight hand-over, the sealer deleting
 yesterday's file, a replaced file (``gap``), network members and new unknown senders joining,
-``rawlog.invalid`` lines, time limit, slow clients and lingering out with ``live.close``.
+``rawlog.invalid`` lines, time limit, slow clients and lingering out with ``live.close``, and a
+stop that gives up on ``live.close`` audits that hang.
 """
 
 from __future__ import annotations
 
 import asyncio
 import ipaddress
+import logging
 import secrets
+import threading
 import time
 from collections.abc import Callable, Coroutine
 from dataclasses import replace
@@ -25,10 +28,18 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from arcilogger_api.deps import AppState
 from arcilogger_api.live import events
 from arcilogger_api.live import hub as hub_module
 from arcilogger_api.live.events import Entry
-from arcilogger_api.live.hub import Connection, Hub, LiveSettings, Stream, Timing
+from arcilogger_api.live.hub import (
+    CLOSE_AUDIT_SECONDS,
+    Connection,
+    Hub,
+    LiveSettings,
+    Stream,
+    Timing,
+)
 from arcilogger_api.live.testing import spool_line
 from arcilogger_api.search import SiteNetwork, compile_matcher, parse_query, windows
 from arcilogger_api.testing import EXAMPLE_SITE_NAME
@@ -547,6 +558,69 @@ def test_the_hub_stops_after_the_last_stream(hub: Hub, spool: Spool) -> None:
         assert list(hub.buffer) == []
 
     run(scenario())
+
+
+#: How long a held ``live.close`` audit waits for its test to let it go: far beyond the limit the
+#: test below asserts, so a wind-down that waited for the audits fails instead of hanging.
+HELD_AUDIT_SECONDS = 10.0
+#: The live tail's logger (its "live.close not written" warning).
+LIVE_LOGGER = "arcilogger.api.live"
+
+
+def test_wind_down_gives_up_on_held_close_audits_at_its_timeout(
+    api_config: Config,
+    clock: Clock,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """``Hub.wind_down``'s limit (#328): two streams still open (never attached, they linger)
+    when the service stops end ``server_stopping`` and their ``live.close`` audits start, but
+    both hang (a database that does not answer). ``wind_down`` returns after its ``timeout``
+    while both still hang, with one warning for each that names its stream. Let go, both audits
+    end and nothing is left pending on the loop.
+
+    The timeout is above ``CLOSE_AUDIT_SECONDS``, so a wind-down that waited its default instead
+    returns too early. No database: the audits are held by a patch and the hub reads an empty
+    spool. The lifespan's side, through the application and its engine, is
+    test_live_api.py's test_a_close_audit_still_held_at_its_limit_is_left_and_named (#360)."""
+    timeout = CLOSE_AUDIT_SECONDS + 1
+    release = threading.Event()
+    ended: list[str] = []
+
+    def holding(self: Hub, held: Stream, reason: str) -> None:
+        release.wait(HELD_AUDIT_SECONDS)
+        ended.append(f"{held.id} {reason}")
+
+    monkeypatch.setattr(Hub, "_audit_close", holding)
+    caplog.set_level(logging.WARNING, logger=LIVE_LOGGER)
+    hub = Hub(AppState(config=api_config), timing=FAST, clock=clock.monotonic, now=clock.now)
+    lingering = [stream(hub), stream(hub)]
+
+    async def scenario() -> tuple[float, list[str], set[asyncio.Task[Any]]]:
+        try:
+            for opened in lingering:
+                await hub.open(opened, opened.settings, SiteNetwork())
+            began = time.monotonic()
+            await hub.wind_down(timeout)
+            took, ended_then = time.monotonic() - began, list(ended)
+        finally:
+            release.set()
+        await hub.stop()  # waits for the audits, which end now
+        return took, ended_then, asyncio.all_tasks() - {asyncio.current_task()}
+
+    took, ended_then, left = run(scenario())
+    # Below: the loop may run a timer up to its clock's resolution early (15.6 ms on Windows).
+    # Above: 2 s of slack for a slow runner (#328); waiting for the audits would take
+    # HELD_AUDIT_SECONDS.
+    assert timeout - time.get_clock_info("monotonic").resolution <= took < timeout + 2, took
+    assert ended_then == []  # both audits still hung when wind_down returned
+    warned = sorted(record.getMessage() for record in caplog.records if record.name == LIVE_LOGGER)
+    assert warned == sorted(
+        f"live tail {opened.id}: live.close not written within {timeout:.0f} s of the stop"
+        for opened in lingering
+    )
+    assert sorted(ended) == sorted(f"{opened.id} server_stopping" for opened in lingering)
+    assert left == set()
 
 
 def test_settings_load_every_live_key(app_session_factory: sessionmaker[Session]) -> None:
