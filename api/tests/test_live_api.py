@@ -13,6 +13,7 @@ its user and session; the GET holds no database connection while it streams.
 from __future__ import annotations
 
 import asyncio
+import logging
 import socket
 import threading
 import time
@@ -885,6 +886,73 @@ def test_a_server_stop_writes_its_close_audits_before_the_engine_goes(
     ) == sorted(
         [(read["stream_id"], "server_stopping"), (lingering["stream_id"], "server_stopping")]
     )
+
+
+def test_a_close_audit_still_held_at_its_limit_is_left_and_named(
+    app: FastAPI,
+    hub: Hub,
+    app_session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A ``live.close`` audit still being written when the stop's wait for it runs out (#341,
+    ``CLOSE_AUDIT_SECONDS``) does not hold the service: the engine is disposed while the audit is
+    still held, and the warning names the stream (#328). The audit is held on an event, not a
+    sleep, and let go only once the engine is gone, so no timing decides the order."""
+    caplog.set_level(logging.WARNING, logger="arcilogger.api.live")
+    entered = threading.Event()
+    released = threading.Event()
+    returned: list[float] = []
+
+    def holding(self: Hub, stream: Any, reason: str) -> None:
+        entered.set()
+        released.wait(20)
+        returned.append(time.monotonic())
+
+    wound: list[float] = []
+    wind_down = Hub.wind_down
+
+    async def winding(self: Hub, *args: Any, **kwargs: Any) -> None:
+        wound.append(time.monotonic())
+        await wind_down(self, *args, **kwargs)
+
+    disposed: list[float] = []
+    held: list[bool] = []
+    dispose = AppState.dispose
+
+    def disposing(self: AppState) -> None:
+        disposed.append(time.monotonic())
+        held.append(entered.is_set() and not returned)
+        dispose(self)
+        # The held audit's thread is let go only now; the server's executor waits for it.
+        released.set()
+
+    monkeypatch.setattr(Hub, "_audit_close", holding)
+    monkeypatch.setattr(Hub, "wind_down", winding)
+    monkeypatch.setattr(AppState, "dispose", disposing)
+    stopping = LiveServer(app, graceful_seconds=1)
+    try:
+        with stopping, httpx.Client(base_url=stopping.url, timeout=10) as client:
+            sign_in(client, app_session_factory)
+            lingering = open_stream(client)  # never connected: it lingers until the stop
+            stopping.__exit__(None, None, None)
+    finally:
+        released.set()
+    assert not stopping.thread.is_alive()
+    assert len(wound) == 1
+    assert held == [True], "the audit was not held when the engine was disposed"
+    # asyncio's own timeout may end up to its clock resolution early (15.6 ms on Windows).
+    assert disposed[0] - wound[0] >= CLOSE_AUDIT_SECONDS - 0.05, disposed[0] - wound[0]
+    assert len(returned) == 1
+    assert returned[0] >= disposed[0]
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "arcilogger.api.live" and record.levelno == logging.WARNING
+    ] == [
+        f"live tail {lingering['stream_id']}: live.close not written within "
+        f"{CLOSE_AUDIT_SECONDS:.0f} s of the stop"
+    ]
 
 
 def test_the_engine_is_disposed_even_if_winding_down_fails(
