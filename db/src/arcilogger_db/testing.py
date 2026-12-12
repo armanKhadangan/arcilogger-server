@@ -53,6 +53,9 @@ SKIP_REASON: Final = (
 _HOST_TAG: Final = hashlib.sha256(socket.gethostname().encode()).hexdigest()[:6]
 _NAME = re.compile(rf"^arci_(?:tpl|t)_{_HOST_TAG}_(\d+)_[0-9a-f]+(?:_[0-9a-f]+)?$")
 _counter = itertools.count(1)
+#: insufficient_privilege, as when the role may not end a session (by SQLSTATE: psycopg stays
+#: behind bulk.py, ADR-0005)
+_INSUFFICIENT_PRIVILEGE: Final = "42501"
 
 
 class TestDatabaseError(RuntimeError):
@@ -191,14 +194,33 @@ class TestServer:
                 time.sleep(0.2 * (attempt + 1))
 
     def _terminate(self, database: str) -> None:
+        """End the sessions in ``database``, one at a time. A session the role may not end is
+        left (#361), e.g. an autovacuum worker in a template just migrated: only a superuser may
+        end it, and a test role need not be one (``arci_test`` of ``tools/dev/cloud-setup.sh`` is
+        not). It ends by itself, and a copy of a template it is still in waits for it like any
+        busy template (:meth:`create_database`)."""
         with self._admin.connect() as connection:
-            connection.execute(
+            sessions = connection.scalars(
                 text(
-                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "SELECT pid FROM pg_stat_activity "
                     "WHERE datname = :name AND pid <> pg_backend_pid()"
                 ),
                 {"name": database},
-            )
+            ).all()
+            for pid in sessions:
+                try:
+                    # still in the database: a session that has ended since may have left its pid
+                    # to another
+                    connection.execute(
+                        text(
+                            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                            "WHERE pid = :pid AND datname = :name"
+                        ),
+                        {"pid": pid, "name": database},
+                    )
+                except DBAPIError as exc:
+                    if getattr(exc.orig, "sqlstate", None) != _INSUFFICIENT_PRIVILEGE:
+                        raise
 
     def drop_stale(self) -> list[str]:
         """Drop databases of earlier, no longer running test processes on this host."""
