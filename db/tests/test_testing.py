@@ -11,10 +11,9 @@ import time
 from collections.abc import Iterator
 from typing import Any
 
-import psycopg
 import pytest
 from sqlalchemy import Engine, text
-from sqlalchemy.exc import DBAPIError, OperationalError
+from sqlalchemy.exc import DBAPIError, OperationalError, ProgrammingError
 
 from arcilogger_db import testing
 from arcilogger_db.testing import TestDatabaseError, TestServer
@@ -31,6 +30,17 @@ DENIED = "permission denied to terminate process"
 AUTOVACUUM, OWN = 4101, 4102
 
 
+class DriverError(Exception):
+    """The driver's error, as the helper reads it: its text and SQLSTATE (psycopg stays behind
+    arcilogger_db, ADR-0005). SQLAlchemy wraps psycopg's ``ObjectInUse`` (55006) and
+    ``QueryCanceled`` (57014) in an ``OperationalError``, ``InsufficientPrivilege`` (42501) in a
+    ``ProgrammingError``."""
+
+    def __init__(self, message: str, sqlstate: str) -> None:
+        super().__init__(message)
+        self.sqlstate = sqlstate
+
+
 class Rows(list[int]):
     """A result's ``scalars()`` (only ``all()`` is used)."""
 
@@ -41,11 +51,11 @@ class Rows(list[int]):
 class BusyTemplateAdmin:
     """Stands in for :class:`TestServer`'s admin engine. ``CREATE DATABASE`` finds the template
     busy for its first ``busy`` attempts; in it are an autovacuum worker, whose end is refused
-    with ``refusal``, and a session the role may end."""
+    (or fails with ``refusal``), and a session the role may end."""
 
-    def __init__(self, busy: int, refusal: Exception | None = None) -> None:
+    def __init__(self, busy: int, refusal: DBAPIError | None = None) -> None:
         self.busy = busy
-        self.refusal = refusal or psycopg.errors.InsufficientPrivilege(DENIED)
+        self.refusal = refusal
         self.statements: list[str] = []
 
     @contextlib.contextmanager
@@ -64,13 +74,14 @@ class BusyTemplateAdmin:
             for pid in [parameters["pid"]] if "pid" in parameters else [AUTOVACUUM, OWN]:
                 self.statements.append(f"terminate {pid}")
                 if pid == AUTOVACUUM:
-                    # wrapped by its class, as SQLAlchemy wraps what psycopg raises
-                    raise DBAPIError.instance(sql, parameters, self.refusal, psycopg.Error)
+                    raise self.refusal or ProgrammingError(
+                        sql, parameters, DriverError(DENIED, "42501")
+                    )
             return
         self.statements.append("create")
         if self.busy:
             self.busy -= 1
-            raise OperationalError(sql, parameters, psycopg.errors.ObjectInUse(BUSY))
+            raise OperationalError(sql, parameters, DriverError(BUSY, "55006"))
 
 
 def test_environment_switches(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -143,8 +154,9 @@ def test_a_session_the_test_role_may_not_end_is_left_in_the_template(
     ending = ["sessions arci_tpl_ornek", f"terminate {AUTOVACUUM}", f"terminate {OWN}"]
     assert admin.statements == ending
 
-    timeout = psycopg.errors.QueryCanceled("canceling statement due to statement timeout")
-    monkeypatch.setattr(server, "_admin", BusyTemplateAdmin(busy=0, refusal=timeout))
+    timeout = DriverError("canceling statement due to statement timeout", "57014")
+    refusal = OperationalError("SELECT pg_terminate_backend(pid) …", None, timeout)
+    monkeypatch.setattr(server, "_admin", BusyTemplateAdmin(busy=0, refusal=refusal))
     with pytest.raises(OperationalError, match="statement timeout"):
         server._terminate("arci_tpl_ornek")
 

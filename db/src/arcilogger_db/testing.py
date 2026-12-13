@@ -32,7 +32,6 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final, cast
 
-import psycopg
 from sqlalchemy import URL, Engine, make_url, select, text
 from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.orm import Session
@@ -54,6 +53,9 @@ SKIP_REASON: Final = (
 _HOST_TAG: Final = hashlib.sha256(socket.gethostname().encode()).hexdigest()[:6]
 _NAME = re.compile(rf"^arci_(?:tpl|t)_{_HOST_TAG}_(\d+)_[0-9a-f]+(?:_[0-9a-f]+)?$")
 _counter = itertools.count(1)
+#: insufficient_privilege, as when the role may not end a session (by SQLSTATE: psycopg stays
+#: behind bulk.py, ADR-0005)
+_INSUFFICIENT_PRIVILEGE: Final = "42501"
 
 
 class TestDatabaseError(RuntimeError):
@@ -217,7 +219,7 @@ class TestServer:
                         {"pid": pid, "name": database},
                     )
                 except DBAPIError as exc:
-                    if not isinstance(exc.orig, psycopg.errors.InsufficientPrivilege):
+                    if getattr(exc.orig, "sqlstate", None) != _INSUFFICIENT_PRIVILEGE:
                         raise
 
     def drop_stale(self) -> list[str]:
