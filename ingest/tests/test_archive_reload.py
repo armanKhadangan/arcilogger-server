@@ -1036,22 +1036,34 @@ SETTLE = 180.0
 #: passed (its partitions, a table a round: 9 days of 16 tables for a one-day request, 144
 #: rounds, then its transaction), with some 50 rounds to spare.
 HELD_ROUNDS = 200
+#: Longest a held check waits at its :class:`Gate`: longer, by :data:`WAIT`, than the latency
+#: test keeps it closed (the live line, :data:`LIVE_BOUND`, then the loop's rounds,
+#: :data:`SETTLE`), and a bound still: the check of a test that never opens its gate ends. It
+#: was :data:`WAIT`, the wait for the rounds as well then; the rounds have had :data:`SETTLE`
+#: since, and on a slow runner the hold gave up under the test: the check went on to the day's
+#: next file and held again, a second name in :attr:`Gate.threads` that read like a second
+#: check (#328).
+HOLD = LIVE_BOUND + SETTLE + WAIT
 
 
 class Gate:
     """Holds a reload's file check (the claim's SHA-256 or a reset's read of the file's receive
     times) until :attr:`open` is set; :attr:`entered` once one has started, :attr:`threads` the
-    threads the checks ran in."""
+    threads the checks ran in, :attr:`timed_out` the seconds each hold waited that gave up
+    unopened (:data:`HOLD`): the check went on then, whatever its test still expected of it."""
 
     def __init__(self) -> None:
         self.entered = threading.Event()
         self.open = threading.Event()
         self.threads: list[str] = []
+        self.timed_out: list[float] = []
 
     def hold(self) -> None:
         self.threads.append(threading.current_thread().name)
         self.entered.set()
-        self.open.wait(WAIT)
+        began = monotonic()
+        if not self.open.wait(HOLD):
+            self.timed_out.append(monotonic() - began)
 
 
 def hold_check(monkeypatch: pytest.MonkeyPatch, step: str) -> Gate:
@@ -1176,6 +1188,12 @@ def test_live_data_is_loaded_while_a_reload_checks_its_files(
             stacklevel=1,
         )
         assert not gate.open.is_set()
+        # A hold that gave up let its check go on under the test. It is named here: the lines
+        # below would show it only as a second check, a request moved on or a reset (#328).
+        assert gate.timed_out == [], (
+            f"the {step} check's hold timed out after {gate.timed_out[0]:.1f} s"
+            " while the test still held it"
+        )
         assert gate.threads == [CHECK_THREAD]  # beside the loop, held all along
         status = reload_row(db_engine, reload_id)["status"]
         assert status == ("queued" if step == "claim" else "loading")
