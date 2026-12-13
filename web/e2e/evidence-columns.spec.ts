@@ -8,7 +8,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { useSampleClock } from './fixtures';
+import { expectNoA11yViolations, usePreferences, useSampleClock, type Theme } from './fixtures';
 import { mockApi } from './mock-api';
 import { copy, EVIDENCE, SAMPLE_TODAY } from './samples';
 
@@ -63,10 +63,8 @@ async function expectAllColumnsVisible(page: Page) {
     });
 }
 
-test('all eight columns stay on screen with a scrolling list and visible scrollbars', async ({
-  page,
-}) => {
-  await useSampleClock(page, SAMPLE_TODAY);
+/** Kanıt Paketleri with 35 packages: the list scrolls. */
+const showScrollingList = async (page: Page) => {
   const api = await mockApi(page, { signedInAs: 'tolga' });
   for (let id = 100; id < 130; id += 1)
     api.records.packages.set(id, {
@@ -82,9 +80,35 @@ test('all eight columns stay on screen with a scrolling list and visible scrollb
       .first(),
   ).toBeVisible();
   await expect.poll(async () => (await overflow(page)).verticalScroll).toBe(true);
+};
+
+test('all eight columns stay on screen with a scrolling list and visible scrollbars', async ({
+  page,
+}) => {
+  await useSampleClock(page, SAMPLE_TODAY);
+  await showScrollingList(page);
   await expectAllColumnsVisible(page);
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Menüyü daralt' }).click();
   await expectAllColumnsVisible(page);
 });
+
+/*
+ * WCAG 2.1 A/AA scans, light and dark, of the scrolling list with classic scrollbars, at the
+ * default width and at 1280 px with the menu collapsed.
+ */
+for (const theme of ['light', 'dark'] as Theme[]) {
+  test(`the scrolling list with visible scrollbars: accessibility — ${theme}`, async ({ page }) => {
+    await usePreferences(page, { theme });
+    await useSampleClock(page, SAMPLE_TODAY);
+    await showScrollingList(page);
+    await expectAllColumnsVisible(page);
+    await expectNoA11yViolations(page);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole('button', { name: 'Menüyü daralt' }).click();
+    await expectAllColumnsVisible(page);
+    await expectNoA11yViolations(page);
+  });
+}

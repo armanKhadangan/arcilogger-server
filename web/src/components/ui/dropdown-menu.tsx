@@ -5,7 +5,18 @@ import type { ComponentPropsWithoutRef, ElementRef } from 'react';
 
 import { cn } from '@/lib/utils';
 
-export const DropdownMenu = Menu.Root;
+/**
+ * A menu button's menu, not modal by default (WCAG 4.1.2). Radix's modal menu puts
+ * `aria-hidden="true"` on the rest of the page while it is open, and the links and buttons there
+ * stay focusable under it (axe `aria-hidden-focus`). The menu keeps the keyboard all the same: the
+ * arrows move in it, Tab does nothing, Escape closes it and the focus goes back to its button.
+ */
+export function DropdownMenu({
+  modal = false,
+  ...props
+}: ComponentPropsWithoutRef<typeof Menu.Root>) {
+  return <Menu.Root modal={modal} {...props} />;
+}
 export const DropdownMenuTrigger = Menu.Trigger;
 export const DropdownMenuGroup = Menu.Group;
 export const DropdownMenuRadioGroup = Menu.RadioGroup;

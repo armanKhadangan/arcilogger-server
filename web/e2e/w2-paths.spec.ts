@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { useSampleClock } from './fixtures';
+import { expectNoA11yViolations, usePreferences, useSampleClock, type Theme } from './fixtures';
 import { mockApi } from './mock-api';
 import { mockLive } from './mock-live';
 import { mockSearch } from './mock-search';
@@ -105,3 +105,46 @@ test('an unknown sender seen in Canlı Akış is defined as a source from Kaynak
   expect(api.callsTo('POST', '/admin/config/sources')).toHaveLength(0);
   expect(await keptAnywhere(page, '172.20.10.40')).toBe(false);
 });
+
+/*
+ * WCAG 2.1 A/AA scans, light and dark, of what the two paths hand over: the evidence wizard
+ * holding the lines of a search, and the source dialog filled in from an unknown sender.
+ */
+for (const theme of ['light', 'dark'] as Theme[]) {
+  test.describe(`the Wave 2 paths: accessibility — ${theme}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await usePreferences(page, { theme });
+    });
+
+    test('the evidence wizard holding the lines of a search', async ({ page }) => {
+      const api = await mockApi(page, { signedInAs: 'tolga' });
+      await mockSearch(page, api);
+      await page.goto('/');
+      const box = page.locator('header').getByRole('searchbox', { name: 'Genel arama' });
+      await box.fill('172.20.42.57');
+      await box.press('Enter');
+      const rows = page
+        .getByRole('table', { name: 'Arama sonuçları' })
+        .locator('tbody tr:not([aria-hidden])');
+      await expect(rows.first()).toBeVisible();
+      await page.getByRole('button', { name: 'Kanıt paketine aktar' }).click();
+      const wizard = page.getByRole('dialog', { name: 'Yeni kanıt paketi' });
+      await expect(wizard.getByText(/^Arama sonucundan \d+ satır aktarıldı/)).toBeVisible();
+      await expect(wizard.getByText('Sorgu: ip:172.20.42.57')).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test('the source dialog filled in from an unknown sender', async ({ page }) => {
+      const api = await mockApi(page, { signedInAs: 'tolga' });
+      await mockSearch(page, api);
+      await mockSources(page, api);
+      await page.goto('/sources');
+      await page
+        .getByRole('button', { name: 'unknown-172.20.10.40 göndericisini kaynak olarak tanımla' })
+        .click();
+      const dialog = page.getByRole('dialog', { name: 'Kaynak ekle' });
+      await expect(dialog.getByTestId('source-prefilled')).toContainText('172.20.10.40');
+      await expectNoA11yViolations(page);
+    });
+  });
+}

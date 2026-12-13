@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-import { usePreferences } from './fixtures';
+import { expectNoA11yViolations, usePreferences, useSampleClock, type Theme } from './fixtures';
 import { mockApi } from './mock-api';
 import { mockNetwork } from './mock-network';
 import { mockW4 } from './mock-w4';
+import { SAMPLE_TODAY } from './samples';
 
 /** Menu per role (docs/MVP-CONTRACTS.md section 6, spec 13). */
 const MENUS: [string, string, string[]][] = [
@@ -293,5 +294,49 @@ for (const [username, allowed] of [
         ? { status: 200, code: null, nat: true }
         : { status: 403, code: 'forbidden', nat: false },
     );
+  });
+}
+
+/*
+ * WCAG 2.1 A/AA scans, light and dark: each role's Panel with its menu and the open user menu,
+ * the page a role may not open, and Ayarlar of a user management role without settings.manage.
+ */
+for (const theme of ['light', 'dark'] as Theme[]) {
+  test.describe(`roles accessibility — ${theme}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await usePreferences(page, { theme, collapsed: false });
+      await useSampleClock(page, SAMPLE_TODAY);
+    });
+
+    for (const [role, username, menu] of MENUS) {
+      test(`the role ${role}: its menu and the user menu`, async ({ page }) => {
+        await mockApi(page, { signedInAs: username });
+        await page.goto('/');
+        const nav = page.getByRole('navigation', { name: 'Ana menü' });
+        await expect(nav.getByRole('link')).toHaveText(menu);
+        await expect(page.getByRole('heading', { level: 1, name: 'Panel' })).toBeVisible();
+        await expectNoA11yViolations(page);
+        await page.getByRole('button', { name: /Kullanıcı menüsü/ }).click();
+        await expect(page.getByRole('menu').getByText(role, { exact: false })).toBeVisible();
+        await expectNoA11yViolations(page);
+      });
+    }
+
+    test('a page outside the role', async ({ page }) => {
+      await mockApi(page, { signedInAs: 'mehmet.kaya' });
+      await page.goto('/sources');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Bu sayfa için yetkiniz yok' }),
+      ).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test('Ayarlar of a user management role without settings.manage', async ({ page }) => {
+      await mockApi(page, { signedInAs: 'ayse.yilmaz', grant: { auditor: ['users.manage'] } });
+      await page.goto('/settings');
+      await expect(page.getByRole('heading', { level: 1, name: 'Ayarlar' })).toBeVisible();
+      await expect(page.getByRole('link', { name: /^Kullanıcılar ve Roller/ })).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
   });
 }

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { useSampleClock } from './fixtures';
+import { expectNoA11yViolations, usePreferences, useSampleClock, type Theme } from './fixtures';
 import { mockApi, type MockApi } from './mock-api';
 import { DEVICES, SAMPLE_TODAY, type CsvSample } from './samples';
 import type { LookupOutcome } from '../src/lib/lookup-types';
@@ -897,6 +897,197 @@ test.describe('Cihazlar ve Kişiler — access', () => {
     await expect(devicesTable(page).getByRole('row')).toHaveCount(7);
   });
 });
+
+/*
+ * WCAG 2.1 A/AA scans, light and dark, of the states this file builds that
+ * `w3-a11y.spec.ts` does not reach: the unknown devices, the server's refusal in the assignment
+ * dialog, the person forms and confirmations, an inactive person, VLAN editing, the import's
+ * confirmation and refused apply, the read-only role and the KVKK notice.
+ */
+for (const theme of ['light', 'dark'] as Theme[]) {
+  test.describe(`Cihazlar ve Kişiler accessibility — ${theme}`, () => {
+    test.beforeEach(async ({ page }) => {
+      // Each test scans several states (a scan takes a few seconds): room for a busy machine.
+      test.setTimeout(90_000);
+      await usePreferences(page, { theme });
+      await useSampleClock(page, SAMPLE_TODAY);
+    });
+
+    test('the device list, the unknown devices, a drawer and a refused assignment', async ({
+      page,
+    }) => {
+      const api = await mockApi(page, { signedInAs: 'tolga' });
+      // 00:00:5e:00:53:1b belonged to Can Öztürk from 05.10. to 11.10.2026 09:00.
+      api.devices.assignments.unshift({
+        id: 90,
+        mac: '00:00:5e:00:53:1b',
+        person: { id: 2, name: 'Can Öztürk' },
+        valid_from: '2026-10-05T06:00:00Z',
+        valid_to: '2026-10-11T06:00:00Z',
+        assigned_by: 'tolga',
+        note: null,
+        backfilled: false,
+      });
+      await page.goto('/devices');
+      await expect.poll(() => macs(page)).toHaveLength(DEVICES.list.items.length);
+      await expectNoA11yViolations(page);
+
+      await page.getByRole('button', { name: 'Bilinmeyen cihazlar' }).click();
+      await expect.poll(async () => (await macs(page)).sort()).toEqual([...UNKNOWN].sort());
+      await expectNoA11yViolations(page);
+
+      await page.goto('/devices');
+      await devicesTable(page).getByRole('button', { name: '00:00:5e:00:53:57' }).click();
+      const drawer = page.getByRole('dialog', { name: 'Planlama-PC-14' });
+      await expect(drawer.getByText(/Zimmet formu 2026\/15/)).toBeVisible();
+      await expectNoA11yViolations(page);
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
+
+      // Before the end of the device's last assignment: the server refuses.
+      await devicesTable(page).getByRole('checkbox', { name: 'Seç: 00:00:5e:00:53:1b' }).check();
+      await page.getByTestId('bulk-bar').getByRole('button', { name: 'Kişiye ata' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Kişiye ata' });
+      await dialog.getByRole('combobox', { name: 'Kişi' }).click();
+      await page.getByRole('option', { name: /Selin Kaya/ }).click();
+      await dialog.getByLabel('Belirli bir zamandan itibaren').check();
+      await dialog.getByLabel('Gün', { exact: true }).fill('10.10.2026');
+      await dialog.getByLabel('Saat', { exact: true }).fill('09:00');
+      await dialog.getByRole('button', { name: 'Ata', exact: true }).click();
+      await expect(dialog.getByRole('alert').filter({ hasText: 'Atama yapılamadı' })).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test('persons: the edit form, the deactivation, an inactive person', async ({ page }) => {
+      await mockApi(page, { signedInAs: 'tolga' });
+      await page.goto('/devices?tab=persons');
+      const table = page.getByRole('table', { name: 'Kişiler' });
+      await expect(table.getByRole('row')).toHaveCount(3);
+      // A person's row menu, open.
+      await page.getByRole('button', { name: 'İşlemler: Can Öztürk' }).click();
+      await expect(page.getByRole('menuitem', { name: 'Düzenle' })).toBeVisible();
+      await expectNoA11yViolations(page);
+      await page.getByRole('menuitem', { name: 'Düzenle' }).click();
+      const edit = page.getByRole('dialog', { name: 'Kişiyi düzenle' });
+      await expect(
+        edit.getByRole('checkbox', { name: 'Kullanım raporlarından hariç tut' }),
+      ).toBeVisible();
+      await expectNoA11yViolations(page);
+      await page.keyboard.press('Escape');
+      await expect(edit).toBeHidden();
+
+      await page.getByRole('button', { name: 'İşlemler: Can Öztürk' }).click();
+      await page.getByRole('menuitem', { name: 'Pasifleştir' }).click();
+      const confirm = page.getByRole('dialog', { name: 'Kişiyi pasifleştir' });
+      await expect(confirm).toContainText('Pasif bir kişiye cihaz atanamaz.');
+      await expectNoA11yViolations(page);
+      await confirm.getByRole('button', { name: 'Pasifleştir' }).click();
+      await expect(confirm).toBeHidden();
+
+      // Inactive persons (Can Öztürk, the captured Deniz Işık left out of the usage reports).
+      await page.getByLabel('Durum').click();
+      await page.getByRole('option', { name: 'Pasif' }).click();
+      await expect(table.getByRole('row')).toHaveCount(3);
+      await expect(
+        table.getByRole('row').filter({ hasText: 'Deniz Işık' }).getByText('Kullanım: hariç'),
+      ).toBeVisible();
+      await expectNoA11yViolations(page);
+      await table.getByRole('button', { name: 'Can Öztürk', exact: true }).click();
+      const drawer = page.getByRole('dialog', { name: 'Can Öztürk' });
+      await expect(drawer.getByText('Bu kişi pasif')).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test('departments and VLANs: the rename and the VLAN edit forms', async ({ page }) => {
+      await mockApi(page, { signedInAs: 'tolga' });
+      await page.goto('/devices?tab=departments');
+      await expect(page.getByRole('table', { name: "VLAN'lar" })).toBeVisible();
+      await expect(page.getByRole('table', { name: 'Departmanlar' })).toBeVisible();
+      await page.getByRole('button', { name: 'Yeniden adlandır: İdari İşler' }).click();
+      const rename = page.getByRole('dialog', { name: 'Departmanı yeniden adlandır' });
+      await expect(rename.getByLabel('Departman adı')).toBeVisible();
+      await expectNoA11yViolations(page);
+      await page.keyboard.press('Escape');
+      await expect(rename).toBeHidden();
+
+      await page.getByRole('button', { name: 'İşlemler: VLAN 43' }).click();
+      await page.getByRole('menuitem', { name: 'Düzenle' }).click();
+      const edit = page.getByRole('dialog', { name: "VLAN'ı düzenle" });
+      await expect(edit.getByLabel('Ağ', { exact: true })).toHaveValue('172.20.43.0/24');
+      await edit.getByLabel('VLAN numarası').fill('5000');
+      await edit.getByRole('button', { name: 'Kaydet' }).click();
+      await expect(
+        edit.getByText('VLAN numarası 1 ile 4094 arasında bir tam sayıdır (ya da boş kalır).'),
+      ).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test('import and export: the confirmation and an apply the data no longer allows', async ({
+      page,
+    }) => {
+      const api = await mockApi(page, { signedInAs: 'tolga' });
+      await page.goto('/devices?tab=transfer');
+      await expect(page.getByRole('button', { name: 'Cihaz listesini indir' })).toBeVisible();
+      await expectNoA11yViolations(page);
+
+      await page.getByLabel('Cihaz atamaları').check();
+      await page
+        .getByLabel('CSV dosyası')
+        .setInputFiles(
+          csvFile('atamalar.csv', [
+            'mac;employee_no;person_name;valid_from;note',
+            '00:00:5e:00:53:1b;1002;;12.10.2026 09:00;Zimmet formu 2026/90',
+          ]),
+        );
+      await page.getByRole('button', { name: 'Kontrol et (deneme)' }).click();
+      const result = page.getByTestId('import-result');
+      await expect(
+        result.getByRole('table', { name: 'Değişecek kayıtlar (önizleme)' }),
+      ).toBeVisible();
+      await expectNoA11yViolations(page);
+
+      // Can Öztürk is deactivated before the import is applied.
+      const can = api.devices.persons.get(2);
+      if (can) can.active = false;
+      await result.getByRole('button', { name: 'Uygula' }).click();
+      const confirm = page.getByRole('dialog', { name: 'İçe aktarmayı uygula' });
+      await expect(confirm.getByRole('button', { name: 'Uygula' })).toBeVisible();
+      await expectNoA11yViolations(page);
+      await confirm.getByRole('button', { name: 'Uygula' }).click();
+      await expect(page.getByRole('heading', { name: 'İçe aktarma uygulanmadı' })).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test('the read-only role: the list, a drawer and the other tabs', async ({ page }) => {
+      await mockApi(page, { signedInAs: 'ayse.yilmaz', grant: { auditor: ['devices.read'] } });
+      await page.goto('/devices');
+      await expect(page.getByTestId('read-only')).toBeVisible();
+      await expect(devicesTable(page).getByRole('row')).toHaveCount(7);
+      await expectNoA11yViolations(page);
+      await devicesTable(page).getByRole('button', { name: '00:00:5e:00:53:57' }).click();
+      const drawer = page.getByRole('dialog', { name: 'Planlama-PC-14' });
+      await expect(drawer.getByText(/Zimmet formu 2026\/15/)).toBeVisible();
+      await expectNoA11yViolations(page);
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
+      await page.getByRole('tab', { name: "Departmanlar ve VLAN'lar" }).click();
+      await expect(page.getByRole('table', { name: "VLAN'lar" })).toContainText('İdari İşler');
+      await expectNoA11yViolations(page);
+      await page.getByRole('tab', { name: 'İçe/Dışa aktar' }).click();
+      await expect(page.getByRole('button', { name: 'Kişi listesini indir' })).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test('the KVKK notice before any person data', async ({ page }) => {
+      const api = await mockApi(page, { signedInAs: 'tolga' });
+      api.get('tolga').privacy_accepted = false;
+      await page.goto('/devices');
+      const notice = page.getByRole('dialog', { name: /KVKK bilgilendirmesi/ });
+      await expect(notice.getByRole('button', { name: 'Onaylıyorum' })).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+  });
+}
 
 test.describe('5651 Sorgu — the assignment behind the person', () => {
   test.beforeEach(async ({ page }) => {
