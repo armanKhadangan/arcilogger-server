@@ -86,7 +86,7 @@ departmanlar ve sunucu ayarları kurulumdan sonra web arayüzünde tanımlanır
 
 ## Durum
 
-Bu sürüm (0.5.1): MVP (M2/M3'ün temel parçaları, kimlik doğrulama ve denetim kaydı (M6'dan),
+Bu sürüm (0.5.2): MVP (M2/M3'ün temel parçaları, kimlik doğrulama ve denetim kaydı (M6'dan),
 Windows kurulum programı (M7'den)), ardından eklenenler (Wave 0–5), 0.3.0'ın eklentileri
 (masaüstü simgesi ve bildirim alanı, Veritabanı sayfası, yedeklerin NAS kopyası, verilerle
 birlikte kaldırma), 0.3.1–0.3.3'ün TÜRKTRUST ve kurulum düzeltmeleri ve 0.4.0'ın kolay kurulumu
@@ -94,8 +94,9 @@ birlikte kaldırma), 0.3.1–0.3.3'ün TÜRKTRUST ve kurulum düzeltmeleri ve 0.
 otomatik denetim, e-posta sağlayıcı seçimi), 0.4.1'in düzeltmeleri (web'deki "Doğrula" ve
 e-posta bağlantı noktası açıklaması), 0.5.0'ın güvenlik kuralları (Wave 6: R01–R19 güvenlik
 kuralları ve kural motoru, Ayarlar → Güvenlik kuralları düzenleyicisi, webhook'lar, cihaz saati
-uyarısı) ve 0.5.1'in düzeltmeleri (R13/R14 bir telafi sırasında). Tablo her aşamanın bugünkü
-durumunu gösterir ([CHANGELOG.md](CHANGELOG.md), "0.5.1").
+uyarısı), 0.5.1'in düzeltmeleri (R13/R14 bir telafi sırasında) ve 0.5.2'nin düzeltmeleri (hizmet
+durdurulurken Canlı Akış'ın kapanış denetim kaydı, react-router güvenlik güncellemesi). Tablo her
+aşamanın bugünkü durumunu gösterir ([CHANGELOG.md](CHANGELOG.md), "0.5.2").
 
 | Aşama | Kapsam | Durum |
 |---|---|---|
