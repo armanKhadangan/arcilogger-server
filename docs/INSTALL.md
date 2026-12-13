@@ -340,7 +340,13 @@ TimescaleDB only with `-IncludeTimescaleDB`) and their tag-pinned licence texts 
 `licenses\`, installed with the programs together with `THIRD-PARTY-NOTICES.txt`), builds the
 ARCILOGGER wheels, downloads every dependency pinned in `uv.lock` for Windows /
 CPython 3.12 with hash checking, builds the web interface, and writes `dist\ARCILOGGER-<version>\`
-with `bundle-manifest.json` and `SHA256SUMS`. It prints the **bundle fingerprint** (SHA-256 of
+with `bundle-manifest.json` and `SHA256SUMS`. `THIRD-PARTY-NOTICES.txt` also lists every
+third-party Python package of the bundle (`wheels\deps`) and every npm package the web interface
+is built from (development dependencies excluded) with its version, its licence and the path of
+its licence texts, which the build copies into `licenses\python\` and `licenses\npm\`; the build
+stops when the Python packages differ from `uv.lock` or a package declares no licence and ships
+no licence text, and lists a package without a licence text as "licence text: none shipped by
+the package" with a warning. It prints the **bundle fingerprint** (SHA-256 of
 `SHA256SUMS`, also in `dist\ARCILOGGER-<version>.fingerprint.txt`) — write it down. With Inno Setup
 installed it also builds `dist\ARCILOGGER-Setup-<version>.exe` (`-RequireInno` stops when Inno
 Setup is missing).

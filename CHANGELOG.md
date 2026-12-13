@@ -5,6 +5,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **The bundle's third-party notices name every shipped package.** `THIRD-PARTY-NOTICES.txt`
+  listed only the programs of `components.json` (Python, WinSW, Caddy, PostgreSQL and the
+  operator installers). It now also lists every third-party Python package of `wheels\deps` (the
+  runtime dependencies pinned in `uv.lock`, psycopg among them) and every npm package the web
+  interface is built from (development dependencies excluded), each with its version, its licence
+  and the path of its licence texts; the bundle carries those texts, as the packages ship them, in
+  `licenses\python\` and `licenses\npm\`, and the installer copies them with the program. The build
+  stops when the Python packages differ from `uv.lock` or a package declares no licence and ships
+  no licence text; a package without a licence text is listed and reported
+  (`tools/release/third_party_notices.py`).
+
 ### Security
 - **The web interface uses i18next 26.3.4 and the API opentelemetry-api 1.46.1**: fixes
   GHSA-6jcc-5g8w-32mx (i18next's `deepExtend` could corrupt shared built-in objects, a denial of
