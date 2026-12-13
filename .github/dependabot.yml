@@ -1,7 +1,11 @@
 version: 2
+# target-branch: the integration branch of the current wave, where every change is merged and
+# tested; without it Dependabot opens its pull requests against the default branch (wave-3).
+# Move it with the integration branch.
 updates:
   - package-ecosystem: uv
     directory: /
+    target-branch: wave-6
     schedule:
       interval: weekly
       day: monday
@@ -15,6 +19,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /web
+    target-branch: wave-6
     schedule:
       interval: weekly
       day: monday
@@ -29,6 +34,7 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    target-branch: wave-6
     schedule:
       interval: weekly
       day: monday
