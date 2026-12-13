@@ -34,10 +34,25 @@ departmanlar ve sunucu ayarları kurulumdan sonra web arayüzünde tanımlanır
   başlatılmaz, her değişiklik denetim kaydına yazılır. Kurulum, yükseltme, PostgreSQL, dosya
   yolları ve çalıştırılan programlar bilerek sunucu konsolunda kalır
   ([docs/AYARLAR.md](docs/AYARLAR.md) bölüm 5, English: [docs/SETTINGS.md](docs/SETTINGS.md)).
-- Uyarılar: sessiz kalan log kaynağı (R15) ve sistem denetimleri (R20: mühürleme, doğrulama, disk,
-  saat, kontör, replika, veritabanı yedeği, içerik filtresi …); yüksek ve kritik uyarılar `[smtp]`
-  ayarlıysa e-postayla bildirilir. **Güvenlik** sayfasında listelenir, durumu değiştirilir ve not
-  eklenir ([docs/UYARILAR.md](docs/UYARILAR.md)).
+- Uyarılar: sessiz kalan log kaynağı (R15), sistem denetimleri (R20: mühürleme, doğrulama, disk,
+  saat, kontör, replika, veritabanı yedeği, içerik filtresi …) ve güvenlik kuralları (aşağıda);
+  yüksek ve kritik uyarılar `[smtp]` ayarlıysa e-postayla bildirilir. **Güvenlik** sayfasında
+  listelenir, durumu değiştirilir, bir kullanıcıya atanır ve not eklenir; bir güvenlik kuralının
+  uyarısında **Kanıt** sekmesi uyarıya yol açan kayıtları, sayfa son 30 günde açılan uyarıları
+  gösterir ([docs/UYARILAR.md](docs/UYARILAR.md) bölüm 8).
+- **Güvenlik kuralları (R01–R19; R15 yukarıdaki sessiz kaynak uyarısıdır):** ağdaki şüpheli
+  olayları yakalayan, ürünle gelen kurallar (port taraması, kaba kuvvet giriş denemesi, IPS
+  saldırısı, zararlı yazılım, yeni cihaz, büyük veri gönderimi …). Yeni kural yazılmaz; yönetici
+  her kuralı **Ayarlar → Güvenlik kuralları**'nda ayarlar (açık/kapalı, önem, pencere, bekleme
+  süresi, parametreler, e-posta ve webhook eylemleri) ve kaydetmeden önce **Son 24 saatte dene**
+  ile dener. R03, R04, R06, R16, R17 ve R19 "sahada doğrula" işaretlidir (okudukları log biçimi
+  örnek bir satırla doğrulanmadı); R08 ve R14 gerekli parametre girilene kadar çalışmaz ("Ayar
+  gerekli"); R09, R13 ve R14 kişi düzeyindedir (hukuki inceleme önerilir). Uyarılar webhook'lara
+  da gönderilebilir: webhook'lar sunucuda `arcilogger.toml` içinde tanımlanır (`[[webhooks]]`;
+  biçimler `generic`, `teams`, `slack`), **Ayarlar → Webhook'lar** onları listeler ve **Test
+  gönder** ile dener. Kurallar ve webhook bildirimleri **Güvenlik kuralları** lisans
+  modülündedir; R15 ve R20 her lisans durumunda 5651 Temel'de kalır
+  ([docs/UYARILAR.md](docs/UYARILAR.md) bölüm 9, [docs/KURULUM.md](docs/KURULUM.md) bölüm 7.3).
 - Kişi, cihaz ve departman bazında **tahmini** internet kullanımı (çevrimiçi ve aktif süre, siteler,
   kategoriler, URL'ler, engellenen denemeler), varsayılan olarak **adlarla** (sahip kararı
   20.10.2026; [docs/KULLANIM.md](docs/KULLANIM.md); kişi düzeyindeki görünümler için hukuki
@@ -45,11 +60,9 @@ departmanlar ve sunucu ayarları kurulumdan sonra web arayüzünde tanımlanır
   ([docs/KULLANIM-RAPORLARI.md](docs/KULLANIM-RAPORLARI.md)).
 - **Lisans:** süresiz lisans ve yıllık bakım, 14 günlük deneme, çevrimdışı etkinleştirme
   (istek kodu → imzalı lisans dosyası; ARCILOGGER lisans için hiçbir zaman dışarıya bağlanmaz).
-  Ücretli modüller Kullanım analizi, Zamanlanmış kullanım raporları ve Toplu içe aktarma
-  (CSV)'dır; 5651 Temel (toplama, mühürleme, sorgu, kanıt paketleri, uyarılar, denetim kaydı)
-  hiçbir lisans durumunda kapanmaz ([docs/LISANS.md](docs/LISANS.md)).
-- **Planlanan (M5):** güvenlik kurallarının geri kalanı (kural motoru), kural düzenleyici ve
-  webhook'lar.
+  Ücretli modüller Kullanım analizi, Zamanlanmış kullanım raporları, Toplu içe aktarma (CSV) ve
+  Güvenlik kuralları'dır; 5651 Temel (toplama, mühürleme, sorgu, kanıt paketleri, uyarılar,
+  denetim kaydı) hiçbir lisans durumunda kapanmaz ([docs/LISANS.md](docs/LISANS.md)).
 
 ## Nasıl çalışır?
 
@@ -105,17 +118,17 @@ aşamanın bugünkü durumunu gösterir ([CHANGELOG.md](CHANGELOG.md), "0.5.2").
 | M2 | Ayrıştırıcılar, veritabanı, arama, canlı akış, kaynaklar | ✅ FortiGate/MikroTik ayrıştırıcıları, veritabanı, ingest (spool → PostgreSQL), Panel, Arama, Canlı Akış ve Kaynaklar sayfaları ([docs/ARAMA.md](docs/ARAMA.md)); TimescaleDB ve Windows üzerindeki arama hız ölçümleri CI'da bekleniyor |
 | M3 | Kira zaman çizelgesi, NAT dizini, 5651 sorgu, PDF rapor, kanıt paketi | kısmen — ✅ kira zaman çizelgesi, 5651 Sorgu + resmi PDF rapor, Kanıt Paketleri, Mühürleme sayfası, Cihazlar ve Kişiler sayfası, bağımsız doğrulayıcı |
 | M4 | Kullanım analitiği, zamanlanmış raporlar, e-posta | kısmen — ✅ kullanım analizi motoru ve API'si ([docs/KULLANIM.md](docs/KULLANIM.md)), zamanlanmış kullanım raporları (HTML e-posta, PDF, Excel; [docs/KULLANIM-RAPORLARI.md](docs/KULLANIM-RAPORLARI.md)), Raporlar sayfası (zamanlamalar, şimdi çalıştır, önizleme, gönderim geçmişi), Kullanım sayfası |
-| M5 | Güvenlik kuralları (20 kural), uyarılar | kısmen — ✅ R15 (log kaynağı sessiz) ve R20 sistem denetimleri, uyarı e-postası, Güvenlik sayfası (uyarı listesi, durum akışı, notlar; [docs/UYARILAR.md](docs/UYARILAR.md)); kural motoru, kural düzenleyici ve webhook'lar yok |
+| M5 | Güvenlik kuralları (20 kural), uyarılar | kısmen — ✅ R15 (log kaynağı sessiz) ve R20 sistem denetimleri, uyarı e-postası, Güvenlik sayfası (uyarı listesi, durum akışı, notlar, atama, Kanıt sekmesi, son 30 gün; [docs/UYARILAR.md](docs/UYARILAR.md)), R01–R19 güvenlik kuralları ve kural motoru, kural düzenleyici (Ayarlar → Güvenlik kuralları), webhook'lar (0.5.0); R03, R04, R06, R16, R17 ve R19'un okuduğu log biçimleri sahada doğrulanmayı bekliyor |
 | M6 | Yetkilendirme, 2FA, denetim kaydı, uyum sayfası, ayarlar, ilk kurulum sihirbazı | ✅ kullanıcılar ve roller, TOTP, zincirli denetim kaydı (Denetim Kaydı sayfası), ilk yönetici kurulumu, tarayıcıdan yönetim (Ayarlar sayfaları, Kamu SM sihirbazı, Şimdi mühürle, Kontör sorgula; [docs/AYARLAR.md](docs/AYARLAR.md)), uyum sayfası (Uyum Durumu, Uyum Durumu Raporu), Sistem sayfası, ilk kurulum sihirbazı (Ayarlar → İlk kurulum sihirbazı); [docs/UYUM-DURUMU.md](docs/UYUM-DURUMU.md) |
 | M7 | Sağlamlaştırma, Windows kurulum programı, yedekleme/geri yükleme, belgeler | kısmen — ✅ Windows kurulum programı (çevrimdışı paket, yükseltme, geri alma), yük üreteci, gece veritabanı yedeği ve geri yükleme ([docs/YEDEKLEME.md](docs/YEDEKLEME.md)); `ISLETIM.md` yok |
 
-Yer tutucu sayfalar: **yok**. Çalışan sayfalar: Panel, Arama, Canlı Akış, Kaynaklar, 5651
-Sorgu, Kullanım, Güvenlik, Mühürleme, Kanıt Paketleri, Cihazlar ve Kişiler, Raporlar, Uyum
-Durumu, Denetim Kaydı, Ayarlar (Genel, Uygulama ayarları, Kamu SM, Kaynaklar, E-posta, Replika,
-Saklama, Yedekleme, Değişiklik geçmişi, Kullanıcılar ve Roller, Lisans, İlk kurulum sihirbazı),
-Sistem. Ana menüdeki Kaynaklar sayfası kaynakların durumunu yalnızca gösterir; kaynaklar Ayarlar →
-Kaynaklar'da düzenlenir (bilinmeyen bir göndericide "Kaynak olarak tanımla" bu sayfayı doldurarak
-açar).
+Yer tutucu sayfalar: **yok**. Çalışan sayfalar: Panel, Arama, Canlı Akış, Canlı Durum, Kaynaklar,
+5651 Sorgu, Kullanım, Güvenlik, Mühürleme, Kanıt Paketleri, Cihazlar ve Kişiler, Raporlar, Uyum
+Durumu, Denetim Kaydı, Ayarlar (Genel, Uygulama ayarları, Zaman damgası, Kaynaklar, E-posta,
+Güvenlik kuralları, Replika, Saklama, Yedekleme, Webhook'lar, Değişiklik geçmişi, Kullanıcılar ve
+Roller, Lisans, İlk kurulum sihirbazı), Sistem, Veritabanı. Ana menüdeki Kaynaklar sayfası
+kaynakların durumunu yalnızca gösterir; kaynaklar Ayarlar → Kaynaklar'da düzenlenir (bilinmeyen
+bir göndericide "Kaynak olarak tanımla" bu sayfayı doldurarak açar).
 
 ## Geliştirme / Development
 

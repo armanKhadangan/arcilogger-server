@@ -313,24 +313,32 @@ first affected day.
 - **No department history:** the person in a 5651 result is the assignment at the moment of the
   event, the department is the person's current one (the report says so). A past assignment
   cannot be corrected in the interface (section 5).
-- Every page of the menu works: Panel, Kaynaklar and Canlı Akış (section 9), Arama, 5651 Sorgu,
-  Kullanım (section 16), Güvenlik, Mühürleme, Kanıt Paketleri, Cihazlar ve Kişiler (section 12),
-  Raporlar (Panel, Güvenlik and Raporlar: section 15), Uyum Durumu (section 9,
-  [COMPLIANCE-STATUS.md](COMPLIANCE-STATUS.md)), Denetim Kaydı, Ayarlar (users and roles,
-  licence: section 17), Sistem ([COMPLIANCE-STATUS.md](COMPLIANCE-STATUS.md) section 4).
+- Every page of the menu works: Panel, Kaynaklar and Canlı Akış (section 9), Canlı Durum
+  ([LIVE-STATUS.md](LIVE-STATUS.md)), Arama, 5651 Sorgu, Kullanım (section 16), Güvenlik,
+  Mühürleme, Kanıt Paketleri, Cihazlar ve Kişiler (section 12), Raporlar (Panel, Güvenlik and
+  Raporlar: section 15), Uyum Durumu (section 9, [COMPLIANCE-STATUS.md](COMPLIANCE-STATUS.md)),
+  Denetim Kaydı, Ayarlar ([SETTINGS.md](SETTINGS.md); Güvenlik kuralları and Webhook'lar:
+  [ALERTS.md](ALERTS.md) section 9; users and roles, licence: section 17), Sistem
+  ([COMPLIANCE-STATUS.md](COMPLIANCE-STATUS.md) section 4), Veritabanı ([INSTALL.md](INSTALL.md)
+  section 12).
 - **Paid modules** (licence, [LICENSING.md](LICENSING.md)): Usage analytics (the Kullanım page,
-  the dashboard's usage sections), Scheduled usage reports (the Raporlar page) and Bulk import
-  (CSV). All are on during the trial; a module that is off shows its page locked. Everything else
-  is 5651 Temel and never switches off, in any licence state.
+  the dashboard's usage sections, Canlı Durum's "Şu an" table), Scheduled usage reports (the
+  Raporlar page), Bulk import (CSV) and Security rules (the rules R01–R14 and R16–R19, the rule
+  editor, webhook notifications). All are on during the trial; a module that is off shows its
+  page locked. Everything else is 5651 Temel and never switches off, in any licence state.
 - **Alerts are on the Güvenlik (Security) page** (administrators only in this release): the
   list, state and severity filters, the detail with step-by-step advice, the state (Yeni,
   İnceleniyor, Kapandı, Yanlış alarm) and notes; the Panel shows the newest open alerts
   (section 15, [ALERTS.md](ALERTS.md) section 8). While you work on a problem, set its alert to
   **İnceleniyor**: an alert closed while its problem persists is replaced by a new one at the
   check's next run. Alerts no check can resolve (e.g. `R20-spool`, replica differs) are closed by
-  hand after looking into them, with the cause as a note. There is no rule engine (YAML rules),
-  rule editor or webhook; `arcilogger-worker alerts list --open` still works on the server and
-  e-mail is sent once `[smtp]` is set up.
+  hand after looking into them, with the cause as a note. The security rules (R01–R19) are built
+  in: they are tuned in **Ayarlar → Güvenlik kuralları** (Settings → Security rules) and tried
+  with **Son 24 saatte dene** (try on the last 24 hours); new rules cannot be written. Their
+  alerts can also go to the webhooks defined in `arcilogger.toml` on the server
+  ([ALERTS.md](ALERTS.md) section 9, [INSTALL.md](INSTALL.md) section 7.3).
+  `arcilogger-worker alerts list --open` still works on the server and e-mail is sent once
+  `[smtp]` is set up.
 - **Sealing configuration errors** (no Kamu SM credentials, no root in the `kamusm-roots` folder,
   `[tsa] zamane_jar` not set, or Java or the Zamane client not trusted: cause `executable`, e.g. a
   jar copied into `zamane\` by hand after the installation, which runs only once the installer
@@ -343,8 +351,11 @@ first affected day.
   `\ARCILOGGER\Requests` task query Kamu SM once. Both go through the administration service
   ArciAdmin; while browser administration is off or ArciAdmin does not answer, run the
   `\ARCILOGGER\Seal` or `\ARCILOGGER\Credit` task in Task Scheduler instead.
-- The database dumps lie on the server's own `D:` disk; copying them off the server (external
-  disk, a NAS) is done by hand (section 10).
+- The database dumps lie on the server's own `D:` disk. Once **Ayarlar → Yedekleme → Yedeklerin
+  NAS kopyası** (Settings → Backup → NAS copy of the backups; `[backup] mirror_target`) is set,
+  the Replica task copies new dumps to a separate share on the replica's NAS by itself
+  ([BACKUP.md](BACKUP.md) section 4.1); without it, and for an external disk, copying them off
+  the server is done by hand (section 10).
 
 ## 8. First 5651 lookup (trial)
 
@@ -708,8 +719,8 @@ Details: [LICENSING.md](LICENSING.md) (modules, states, limits, maintenance, a s
 1. After the installation ARCILOGGER runs **14 days** with every module; every page shows the
    banner "Deneme sürümü — N gün kaldı." (trial version, N days left). When the trial is over, or
    the licence has a problem, only the paid modules (Usage analytics, Scheduled usage reports,
-   Bulk import (CSV)) switch off; the 5651 functions (log collection, sealing, the 5651 lookup,
-   evidence packages, alerts, the audit log, users) work in every state.
+   Bulk import (CSV), Security rules) switch off; the 5651 functions (log collection, sealing,
+   the 5651 lookup, evidence packages, alerts, the audit log, users) work in every state.
 2. Check that the organisation name (`site_name`) is set (section 0): it goes into the request
    code.
 3. Get the request code: step 6 at the end of the installation, **Ayarlar → Lisans →

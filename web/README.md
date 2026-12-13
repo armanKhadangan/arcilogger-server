@@ -77,7 +77,11 @@ recovery codes, sign-out), `/settings` → `/settings/users` (users and read-onl
   server (filters and the open alert in the address, the search text never), the detail drawer
   with the detector's details, the runbook in the UI language, the history and the e-mails
   (recipients masked); only the changes the API allows from the current state are offered
-  (`src/pages/security/`). No rule editor yet.
+  (`src/pages/security/`). The rule editor is **Ayarlar → Güvenlik kuralları** (`/settings/rules`,
+  `src/pages/settings/rules/`; read with `alerts.read`, changed with `settings.manage`): the
+  built-in rules R01–R19 are tuned and tried on the last 24 hours, none is added. **Ayarlar →
+  Webhook'lar** (`/settings/webhooks`, `src/pages/settings/webhooks/`) lists the webhooks defined
+  on the server, read-only, with "Test gönder" (`settings.manage`).
 - `/devices` — **Cihazlar ve Kişiler** (`devices.read`, changes `devices.manage`): tabs Cihazlar,
   Kişiler, Departmanlar ve VLAN'lar, İçe/Dışa aktar (`?tab=`); the device list is searched,
   filtered, sorted and paged by the server, the person list searched, filtered and paged;
@@ -106,9 +110,11 @@ recovery codes, sign-out), `/settings` → `/settings/users` (users and read-onl
   (`src/pages/search/`, `src/lib/search-hooks.ts`).
 
 Device-provided text (host names, raw lines) goes through `visibleText` (`src/lib/display.ts`):
-bidi overrides and other invisible characters appear as `\uXXXX`. Other menu entries are
-placeholders ("Bu sayfa sonraki bir sürümde eklenecek.", no milestone code), already
-permission-filtered (`BUILT_PAGES` in `src/nav.ts`).
+bidi overrides and other invisible characters appear as `\uXXXX`. The other menu entries have
+their pages too — Kaynaklar (`/sources`), Canlı Akış (`/live`), Canlı Durum (`/activity`), Uyum
+Durumu (`/compliance`), Sistem (`/system`) and Veritabanı (`/database`), each in its folder of
+`src/pages/` — so no entry is a placeholder (`BUILT_PAGES` in `src/nav.ts`; `src/nav.test.ts`
+keeps it so). The menu is permission-filtered (`visibleNavItems`).
 The top bar's two controls of spec 12.2: the global search box (with `search.read`) turns its
 term into a query (an IPv4 address → `ip:`, a MAC address → `mac:`, a host name → `domain:`,
 anything else quoted text) and hands it to Arama in memory (`src/lib/handoff.ts`), so not into
@@ -122,9 +128,11 @@ range. "Kullanım" keeps its own period in its address (`?from=&to=`).
 
 The server decides every licence question; the web app only follows `GET /license`
 (`useLicense()`: one shared query, fresh for 60 s, refreshed every 5 minutes in the background).
-Paid modules: **Kullanım analizi** (`usage_analytics`: Kullanım, the Panel's usage widgets),
-**Zamanlanmış kullanım raporları** (`usage_reports`: Raporlar) and **Toplu içe aktarma (CSV)**
-(`bulk_import`: the import half of "İçe/Dışa aktar"). Nothing of 5651 Temel (collection,
+Paid modules: **Kullanım analizi** (`usage_analytics`: Kullanım, the Panel's usage widgets,
+Canlı Durum's "Şu an" table), **Zamanlanmış kullanım raporları** (`usage_reports`: Raporlar),
+**Toplu içe aktarma (CSV)** (`bulk_import`: the import half of "İçe/Dışa aktar") and **Güvenlik
+kuralları** (`security_rules`: saving and trying a rule on Ayarlar → Güvenlik kuralları, "Test
+gönder" on Ayarlar → Webhook'lar; both pages stay readable). Nothing of 5651 Temel (collection,
 sealing, lookups, evidence packages, devices and persons, alerts, audit, users, the Panel's
 health boxes) depends on the licence in the browser.
 

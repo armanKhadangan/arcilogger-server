@@ -313,23 +313,29 @@ kiraları **hemen**, etkilenen ilk günden yeniden oluşturun.
 - **Departman geçmişi tutulmaz:** 5651 sonucundaki kişi olay anındaki atamadır, departmanı ise
   kişinin bugünkü departmanıdır (rapor bunu belirtir). Geçmişteki bir atama arayüzden
   düzeltilemez (bölüm 5).
-- Menüdeki bütün sayfalar çalışır: Panel, Kaynaklar ve Canlı Akış (bölüm 9), Arama, 5651 Sorgu,
-  Kullanım (bölüm 16), Güvenlik, Mühürleme, Kanıt Paketleri, Cihazlar ve Kişiler (bölüm 12),
-  Raporlar (Panel, Güvenlik ve Raporlar: bölüm 15), Uyum Durumu (bölüm 9,
-  [UYUM-DURUMU.md](UYUM-DURUMU.md)), Denetim Kaydı, Ayarlar (Kullanıcılar ve Roller, Lisans:
-  bölüm 17), Sistem ([UYUM-DURUMU.md](UYUM-DURUMU.md) bölüm 4).
+- Menüdeki bütün sayfalar çalışır: Panel, Kaynaklar ve Canlı Akış (bölüm 9), Canlı Durum
+  ([CANLI-DURUM.md](CANLI-DURUM.md)), Arama, 5651 Sorgu, Kullanım (bölüm 16), Güvenlik, Mühürleme,
+  Kanıt Paketleri, Cihazlar ve Kişiler (bölüm 12), Raporlar (Panel, Güvenlik ve Raporlar:
+  bölüm 15), Uyum Durumu (bölüm 9, [UYUM-DURUMU.md](UYUM-DURUMU.md)), Denetim Kaydı, Ayarlar
+  ([AYARLAR.md](AYARLAR.md); Güvenlik kuralları ve Webhook'lar: [UYARILAR.md](UYARILAR.md)
+  bölüm 9; Kullanıcılar ve Roller, Lisans: bölüm 17), Sistem ([UYUM-DURUMU.md](UYUM-DURUMU.md)
+  bölüm 4), Veritabanı ([KURULUM.md](KURULUM.md) bölüm 12).
 - **Ücretli modüller** (lisans, [LISANS.md](LISANS.md)): Kullanım analizi (Kullanım sayfası,
-  paneldeki kullanım bölümleri), Zamanlanmış kullanım raporları (Raporlar sayfası) ve Toplu içe
-  aktarma (CSV). Deneme süresince hepsi açıktır; bir modül kapalıyken sayfası kilitli görünür.
-  Geri kalan her şey 5651 Temel'dir ve hiçbir lisans durumunda kapanmaz.
+  paneldeki kullanım bölümleri, Canlı Durum'daki "Şu an" tablosu), Zamanlanmış kullanım raporları
+  (Raporlar sayfası), Toplu içe aktarma (CSV) ve Güvenlik kuralları (R01–R14 ve R16–R19 kuralları,
+  kural düzenleyici, webhook bildirimleri). Deneme süresince hepsi açıktır; bir modül kapalıyken
+  sayfası kilitli görünür. Geri kalan her şey 5651 Temel'dir ve hiçbir lisans durumunda kapanmaz.
 - **Uyarılar Güvenlik sayfasındadır** (bu sürümde yalnızca Yönetici): liste, durum ve önem
   süzgeçleri, ayrıntı ve adım adım ne yapılacağı, durum (Yeni, İnceleniyor, Kapandı, Yanlış
   alarm) ve notlar; Panel en yeni açık uyarıları gösterir (bölüm 15, [UYARILAR.md](UYARILAR.md)
   bölüm 8). Bir sorunla uğraşırken uyarıyı **İnceleniyor** yapın: sorun sürerken kapatılan bir
   uyarının yerine denetim bir sonraki çalışmasında yeni bir uyarı açar. Denetimlerin çözemediği
   uyarıları (ör. `R20-spool`, replika farklı) inceledikten sonra nedeni not olarak ekleyip elle
-  kapatın. Kural motoru (YAML kuralları), kural düzenleyici ve webhook'lar yoktur; sunucuda
-  `arcilogger-worker alerts list --open` da çalışır, e-posta `[smtp]` ayarlanınca gider.
+  kapatın. Güvenlik kuralları (R01–R19) ürünle gelir: **Ayarlar → Güvenlik kuralları**'nda
+  ayarlanır ve **Son 24 saatte dene** ile denenir (yeni kural yazılmaz); uyarıları sunucuda
+  `arcilogger.toml` içinde tanımlanan webhook'lara da gönderilebilir ([UYARILAR.md](UYARILAR.md)
+  bölüm 9, [KURULUM.md](KURULUM.md) bölüm 7.3). Sunucuda `arcilogger-worker alerts list --open` da
+  çalışır, e-posta `[smtp]` ayarlanınca gider.
 - **Mühürlemenin yapılandırma hataları** (Kamu SM kimlik bilgileri yok, `kamusm-roots` klasöründe
   kök yok, `[tsa] zamane_jar` ayarlı değil ya da Java veya Zamane istemcisi güvenilir değil:
   `executable` nedeni, ör. kurulumdan sonra `zamane\` içine elle kopyalanan bir jar; bu jar ancak
@@ -343,8 +349,10 @@ kiraları **hemen**, etkilenen ilk günden yeniden oluşturun.
   hizmeti ArciAdmin üzerinden çalışır; tarayıcıdan yönetim kapalıyken ya da ArciAdmin yanıt
   vermiyorken Görev Zamanlayıcı'da `\ARCILOGGER\Seal` ya da `\ARCILOGGER\Credit` görevini
   çalıştırın.
-- Veritabanı yedekleri sunucunun kendi `D:` diskinde durur; sunucu dışına (harici disk, bir
-  NAS) kopyalama elle yapılır (bölüm 10).
+- Veritabanı yedekleri sunucunun kendi `D:` diskinde durur. **Ayarlar → Yedekleme → Yedeklerin
+  NAS kopyası** (`[backup] mirror_target`) ayarlanırsa Replika görevi yeni yedekleri replikanın
+  NAS'ındaki ayrı bir paylaşıma kendiliğinden kopyalar ([YEDEKLEME.md](YEDEKLEME.md) bölüm 4.1);
+  ayarlanmamışsa ve harici disk için sunucu dışına kopyalama elle yapılır (bölüm 10).
 
 ## 8. İlk 5651 sorgusu (deneme)
 
@@ -703,9 +711,9 @@ Ayrıntı: [LISANS.md](LISANS.md) (modüller, durumlar, sınırlar, bakım süre
 
 1. Kurulumdan sonra ARCILOGGER **14 gün** bütün modüllerle çalışır; her sayfada "Deneme sürümü —
    N gün kaldı." bandı görünür. Deneme bitince ya da lisans sorunluyken yalnızca ücretli modüller
-   (Kullanım analizi, Zamanlanmış kullanım raporları, Toplu içe aktarma (CSV)) kapanır; 5651
-   işlevleri (log toplama, mühürleme, 5651 sorgusu, kanıt paketleri, uyarılar, denetim kaydı,
-   kullanıcılar) her durumda çalışır.
+   (Kullanım analizi, Zamanlanmış kullanım raporları, Toplu içe aktarma (CSV), Güvenlik
+   kuralları) kapanır; 5651 işlevleri (log toplama, mühürleme, 5651 sorgusu, kanıt paketleri,
+   uyarılar, denetim kaydı, kullanıcılar) her durumda çalışır.
 2. Kuruluş adının (`site_name`) girildiğini denetleyin (bölüm 0): istek koduna o girer.
 3. İstek kodunu alın: kurulumun sonundaki 6. adım, web arayüzünde **Ayarlar → Lisans →
    Etkinleştirme** (Kopyala / İndir (.txt)) ya da:

@@ -7,8 +7,9 @@
 
 This document lists every alert code with its meaning, threshold and what to do, explains how to
 set up the alert e-mail, what an e-mail contains and **never** contains, and the states and
-notes of the **Güvenlik** (Security) page (section 8). The rule engine (YAML rules, rule editor)
-and webhooks come later (M5).
+notes of the **Güvenlik** (Security) page (section 8). The security rules (R01–R19) are built in
+and tuned in the rule editor (new rules cannot be written); the rules, the rule editor and the
+webhooks are in section 9.
 
 ## 1. How it works
 

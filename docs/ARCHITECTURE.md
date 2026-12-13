@@ -72,7 +72,7 @@ Windows services (automatic start, restart on failure, each under its own virtua
 | `ArciCollector` | `arcilogger_collector` (Python) | Receives syslog, writes the raw spool **first** | UDP/TCP 514 (and TLS 6514, optional) on the server address (`[collector] bind`) | M1 |
 | `ArciIngest` | `arcilogger_ingest` | Tails the spool (or the sealed vault copy), parses, loads PostgreSQL | — | MVP (M2) |
 | `ArciApi` | `arcilogger_api` (FastAPI, Uvicorn) | HTTP API for the web interface: auth/TOTP, users, audit log, 5651 lookup + PDF report, evidence packages, seals, devices and persons, alerts (state workflow, notes), the dashboard summary, Arama (search), Canlı Akış (the live tail of the spool) and Kaynaklar (source health), Uyum Durumu (the ten compliance checks and their PDF) and Sistem (server resources and health; [below](#uyum-durumu-and-sistem)) | 127.0.0.1:8000 | MVP; Wave 2; Wave 4; more pages M4–M6 |
-| `ArciWorker` | `arcilogger_worker` | Today: lease timeline (from MikroTik or FortiGate DHCP records and MikroTik `ARP-LOG`; [CORRELATION.md](CORRELATION.md) section 1, [ADR-0016](adr/0016-fortigate-dhcp-and-internet-exits.md)), devices and IP conflicts, partitions, evidence purge, audit import, alerts (import of `alerts.jsonl`, R15/R20 checks including the lease-evidence and internet-exit checks `R20-lease` and `R20-nat`, alert e-mail; ADR-0010), usage rollups (`usage.*` jobs, estimated time per person/site/category; ADR-0011, docs/USAGE.md), the licence check (`license.check`, ADR-0013), the daily disk sample of the Sistem page (`system.sample`, Wave 4). Later: NAT index, the rule engine and its detections (M5) | — | MVP (M3); M4–M5 |
+| `ArciWorker` | `arcilogger_worker` | Today: lease timeline (from MikroTik or FortiGate DHCP records and MikroTik `ARP-LOG`; [CORRELATION.md](CORRELATION.md) section 1, [ADR-0016](adr/0016-fortigate-dhcp-and-internet-exits.md)), devices and IP conflicts, partitions, evidence purge, audit import, alerts (import of `alerts.jsonl`, R15/R20 checks including the lease-evidence and internet-exit checks `R20-lease` and `R20-nat`, alert e-mail; ADR-0010), usage rollups (`usage.*` jobs, estimated time per person/site/category; ADR-0011, docs/USAGE.md), the licence check (`license.check`, ADR-0013), the daily disk sample of the Sistem page (`system.sample`, Wave 4), the security rules R01–R19 (`rules.run`, once a minute; [ALERTS.md](ALERTS.md) section 9) and the alert webhooks (`alerts.webhooks`; Wave 6). Later: NAT index | — | MVP (M3); M4–M5 |
 | `ArciWeb` | Caddy | HTTPS (internal CA), serves the web interface, proxies `/api` | server address:443 | MVP (installer) |
 | `ArciAdmin` | `arcilogger_core.admin` (Python) | The administration agent of the browser administration ([ADR-0014](adr/0014-browser-administration.md)): checks the API's signed requests in `admin\inbox` again and applies them (the only writer of `arcilogger.toml` and `secrets.json`), keeps the versions, follows the services reloading, writes signed task requests (Seal now, credit query, tests) | — (no listener, no database) | Wave 1 |
 | `postgresql-x64-16` | PostgreSQL 16 (operator-installed); TimescaleDB optional, otherwise native daily partitions (monthly ones before Wave 5; [ADR-0005](adr/0005-database-and-mvp-contracts.md)) | Derived, rebuildable data, plus users, lookups and the audit log | 127.0.0.1:5432 | MVP (M2) |
@@ -121,17 +121,17 @@ them; ADR-0013).
 ARCILOGGER is licensed offline ([ADR-0013](adr/0013-offline-licensing.md),
 [LICENSING.md](LICENSING.md)): a signed licence file (Ed25519 over the canonical JSON of its
 payload, public keys in the code) lists the paid modules — `usage_analytics`, `usage_reports`,
-`bulk_import` — beside `core_5651` (5651 Temel), which is on in every state. No check ever leaves
-the server. The decision lives in one place, `arcilogger_core.license` (`state.evaluate`, the
-trusted time `trusted_time.trusted_now`, the server id `fingerprint`), read through
-`arcilogger_db.licensing.load_status` and, on every shared path, through the guard
+`bulk_import`, `security_rules` — beside `core_5651` (5651 Temel), which is on in every state. No
+check ever leaves the server. The decision lives in one place, `arcilogger_core.license`
+(`state.evaluate`, the trusted time `trusted_time.trusted_now`, the server id `fingerprint`), read
+through `arcilogger_db.licensing.load_status` and, on every shared path, through the guard
 `arcilogger_db.license_guard.safe_status` (any failure → 5651 Temel only, no users limit). It is
 checked in exactly these places:
 
 | Where | What |
 |---|---|
-| `ArciApi` | `require_module` on the routers `/usage`, `/reports`, `/imports` (403 `module_not_licensed`; status cached 30 s); the users limit on `POST /users` and on re-enabling a user (409 `license_limit`); `GET/POST/DELETE /license` (the licence page) |
-| `ArciWorker` | the gate of the paid jobs (`usage.*` rollups, `reports.run_due`; skipped, status cached 60 s); the job `license.check` every 5 minutes (state changes and limit crossings audited, the licence alerts `R20-license…`, `state\license-status.json` for the installer) |
+| `ArciApi` | `require_module` on the routers `/usage`, `/reports`, `/imports`, on `GET /activity/devices` and on saving or trying a security rule and testing a webhook (`PUT /rules/{id}`, `POST /rules/{id}/dry-run`, `POST /webhooks/{name}/test`) (403 `module_not_licensed`; status cached 30 s); the users limit on `POST /users` and on re-enabling a user (409 `license_limit`); `GET/POST/DELETE /license` (the licence page) |
+| `ArciWorker` | the gate of the paid jobs (`usage.*` rollups, the thread `activity.tick`, `reports.run_due`, `rules.run`, `alerts.webhooks`; skipped, status cached 60 s); the job `license.check` every 5 minutes (state changes and limit crossings audited, the licence alerts `R20-license…`, `state\license-status.json` for the installer) |
 | `arcilogger-db license …`, `arcilogger-api create-admin`, `arcilogger-worker usage rebuild` | the licence commands; the users limit of the recovery command; the one gated worker command |
 | Installer | the maintenance rule before any change (advisory: the bundle's `release_date` against `maintenance_until`), `-LicenseFile`, the request code at the end; it gates nothing by module |
 | Web | the licence page (Ayarlar → Lisans), banners, lock marks and locked pages, from `GET /license` (the API decides) |
