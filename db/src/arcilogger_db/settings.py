@@ -27,12 +27,13 @@ from __future__ import annotations
 import copy
 import ipaddress
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping
 from datetime import date
 from itertools import pairwise
 from typing import Any, Final
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -44,7 +45,7 @@ from arcilogger_db.egress import (
     interface_name_ok,
     validate_egresses,
 )
-from arcilogger_db.models import ALERT_SEVERITIES, ROLES, Setting
+from arcilogger_db.models import ALERT_SEVERITIES, ROLES, PrivacyNoticeAcceptance, Setting
 
 #: Internal authors of ``settings.updated_by`` (never a valid user name).
 SEED_AUTHOR: Final = ":seed"
@@ -132,6 +133,12 @@ DEFAULT_SETTINGS: Final[Mapping[str, Any]] = {
     "auth.totp_required_roles": ["admin", "auditor"],
     # 3.3 KVKK: version of the privacy notice users must accept.
     "privacy.notice_version": "1",
+    # The organisation's own notice text, approved by its counsel, as plain text (Turkish; the
+    # English one is optional). Empty: the web app shows its built-in draft, marked as a draft.
+    # A change needs a new privacy.notice_version in the same write (check_settings_together),
+    # so everyone accepts the new text again. ARCILOGGER ships no text here.
+    "privacy.notice_text_tr": "",
+    "privacy.notice_text_en": "",
     # 8.1 evidence packages are kept 30 days.
     "evidence.keep_days": 30,
     # 13 "rate limits on exports", 14 disk sizing: limits on evidence package requests
@@ -405,6 +412,35 @@ SETTING_ERRORS: Final[Mapping[str, tuple[str, str]]] = {
         "(arp.ignore_after_release_seconds); shorten that one too.",
     ),
     "setting_empty": ("Boş olamaz.", "Cannot be empty."),
+    "setting_text_too_long": (
+        "En çok {limit} karakter olabilir.",
+        "At most {limit} characters are allowed.",
+    ),
+    "setting_text_characters": (
+        "Metin kontrol karakteri ya da yön değiştiren biçim karakteri içeremez (satır sonu ve "
+        "sekme kullanılabilir).",
+        "The text cannot contain control characters or direction-changing format characters "
+        "(line breaks and tabs are allowed).",
+    ),
+    # The KVKK privacy notice text (check_settings_together, PRIVACY_NOTICE_CODES).
+    "setting_notice_version_required": (
+        "Aydınlatma metni değiştiğinde aynı kayıtta aydınlatma metni sürümünü de "
+        "(privacy.notice_version) henüz kimsenin kabul etmediği yeni bir sürüme değiştirin; "
+        "böylece herkes yeni metni yeniden kabul eder.",
+        "When the privacy notice text changes, change the privacy notice version "
+        "(privacy.notice_version) in the same save to a new version nobody accepted yet, so that "
+        "everyone accepts the new text again.",
+    ),
+    "setting_notice_version_used": (
+        "Bu sürüm daha önce kullanıcılar tarafından kabul edildi; o kabul başka bir metin içindi. "
+        "Yeni bir sürüm girin.",
+        "Users already accepted this version; that acceptance was for another text. Enter a new "
+        "version.",
+    ),
+    "setting_notice_text_tr_required": (
+        "İngilizce aydınlatma metni yalnızca Türkçe metinle birlikte kaydedilebilir.",
+        "The English privacy notice text can only be stored together with the Turkish one.",
+    ),
     "setting_email_invalid": ("Geçersiz e-posta adresi.", "Invalid e-mail address."),
     "setting_too_many": ("En çok {limit} öğe girilebilir.", "At most {limit} items are allowed."),
     "setting_network_invalid": (
@@ -769,19 +805,36 @@ _RULE_KEYS: Final = frozenset(
 )
 #: pg_advisory_xact_lock key ("ARCISETR" as a signed 64-bit integer) of the rules between keys.
 RULES_LOCK_KEY: Final = int.from_bytes(b"ARCISETR", "big") - 2**63
+#: The KVKK notice (finding E3): its version, the organisation's own text in Turkish and English
+#: (plain text, at most this many characters each) and the codes of the rules between them
+#: (:func:`_check_privacy_notice`).
+PRIVACY_VERSION_KEY: Final = "privacy.notice_version"
+PRIVACY_NOTICE_TEXT_KEYS: Final = ("privacy.notice_text_tr", "privacy.notice_text_en")
+PRIVACY_NOTICE_TEXT_MAX: Final = 20_000
+PRIVACY_NOTICE_CODES: Final = (
+    "setting_notice_version_required",
+    "setting_notice_version_used",
+    "setting_notice_text_tr_required",
+)
+#: Bidirectional embedding, override and isolate characters and the direction marks: they can
+#: make a text read differently from what is stored ("Trojan source"); a notice needs none.
+_DIRECTION_CHARACTERS: Final = frozenset(
+    "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+)
 
 
 def check_settings_together(session: Session, values: Mapping[str, Any]) -> list[SettingValueError]:
-    """The rules between keys (:data:`AT_MOST_SETTINGS`) that the validated ``values`` of one
-    write break together with the stored settings: one :class:`SettingValueError` for each key of
-    a broken rule that ``values`` changes, an empty list when none. A key ``values`` does not
-    change counts with its stored value (or the shipped default); one that is not an integer
-    (written around the validator) breaks no rule here.
+    """The rules between keys (:data:`AT_MOST_SETTINGS`, and those of the privacy notice:
+    :func:`_check_privacy_notice`) that the validated ``values`` of one write break together with
+    the stored settings: one :class:`SettingValueError` for each key of a broken rule that
+    ``values`` changes, an empty list when none. A key ``values`` does not change counts with its
+    stored value (or the shipped default); one that is not an integer (written around the
+    validator) breaks no rule here.
 
     A write that changes a key of a rule first takes :data:`RULES_LOCK_KEY` for the rest of the
     caller's transaction, so two writes of the two keys at once (each would pass against the
     other's old value) are checked one after the other."""
-    errors: list[SettingValueError] = []
+    errors: list[SettingValueError] = _check_privacy_notice(session, values)
     if any(key in values for key in _RULE_KEYS):
         session.execute(select(func.pg_advisory_xact_lock(RULES_LOCK_KEY)))
     for key, (bound, key_code, bound_code) in AT_MOST_SETTINGS.items():
@@ -802,6 +855,81 @@ def check_settings_together(session: Session, values: Mapping[str, Any]) -> list
 
 def _integer(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _version_accepted(session: Session, version: Any) -> bool:
+    """Some user accepted the privacy notice of ``version`` (``privacy_notice_acceptances``)."""
+    return bool(
+        session.scalar(select(exists().where(PrivacyNoticeAcceptance.version == str(version))))
+    )
+
+
+def _check_privacy_notice(session: Session, values: Mapping[str, Any]) -> list[SettingValueError]:
+    """The rules of the KVKK notice text (sales-readiness finding E3), for a write of ``values``:
+
+    * a change of ``privacy.notice_version`` may not take a version some user already accepted
+      (``setting_notice_version_used``): that acceptance was of the text of its time;
+    * a change of a notice text (:data:`PRIVACY_NOTICE_TEXT_KEYS`, also back to empty, the
+      built-in draft) needs ``privacy.notice_version`` in the same write, as a new version (above)
+      or as the version in force while nobody accepted it (``setting_notice_version_required``),
+      so nobody's acceptance counts for a text they did not see;
+    * the English text never stands without the Turkish one (``setting_notice_text_tr_required``).
+
+    ``PATCH /settings`` writes its keys one after the other with the others as ``values``: once
+    a key is written it equals its stored value and counts as unchanged, so the order of the
+    keys does not matter. A single console change of a text (``arcilogger-db settings set``) has
+    no version beside it and is refused: the text is changed on the web page.
+    """
+    errors: list[SettingValueError] = []
+    if PRIVACY_VERSION_KEY not in values and not any(
+        key in values for key in PRIVACY_NOTICE_TEXT_KEYS
+    ):
+        return errors  # no key of the notice: nothing to read
+    stored_version = get_setting(session, PRIVACY_VERSION_KEY)
+    version_changes = (
+        PRIVACY_VERSION_KEY in values and values[PRIVACY_VERSION_KEY] != stored_version
+    )
+    if version_changes and _version_accepted(session, values[PRIVACY_VERSION_KEY]):
+        errors.append(
+            SettingValueError(
+                PRIVACY_VERSION_KEY,
+                "setting_notice_version_used",
+                f"{PRIVACY_VERSION_KEY}: bu sürüm daha önce kabul edildi; yeni bir sürüm girin",
+            )
+        )
+    texts_changed = [
+        key
+        for key in PRIVACY_NOTICE_TEXT_KEYS
+        if key in values and values[key] != get_setting(session, key)
+    ]
+    if texts_changed and (
+        PRIVACY_VERSION_KEY not in values
+        or (not version_changes and _version_accepted(session, stored_version))
+    ):
+        errors.extend(
+            SettingValueError(
+                key,
+                "setting_notice_version_required",
+                f"{key}: metin değiştiğinde {PRIVACY_VERSION_KEY} de aynı kayıtta yeni bir "
+                "sürüme değiştirilmeli",
+            )
+            for key in texts_changed
+        )
+    turkish, english = (
+        values[key] if key in values else get_setting(session, key)
+        for key in PRIVACY_NOTICE_TEXT_KEYS
+    )
+    if english and not turkish:
+        errors.extend(
+            SettingValueError(
+                key,
+                "setting_notice_text_tr_required",
+                f"{key}: İngilizce metin yalnızca Türkçe metinle birlikte kaydedilebilir",
+            )
+            for key in PRIVACY_NOTICE_TEXT_KEYS
+            if key in values
+        )
+    return errors
 
 
 def _mac(key: str, value: Any) -> str:
@@ -899,6 +1027,8 @@ def validate_setting(key: str, value: Any) -> Any:
                 )
     if key == "privacy.notice_version" and not value.strip():
         raise SettingValueError(key, "setting_empty", f"{key}: boş olamaz")
+    if key in PRIVACY_NOTICE_TEXT_KEYS:
+        return _notice_text(key, value)
     if key == "nat.egresses":
         try:
             return validate_egresses(value)
@@ -913,6 +1043,33 @@ def validate_setting(key: str, value: Any) -> Any:
     if key == "rules.internal_networks":
         return _networks(key, value)
     return value
+
+
+def _notice_text(key: str, value: str) -> str:
+    """A KVKK notice text as stored: plain text (never markup: the web app shows it as text),
+    Windows and old Mac line ends as ``\\n``, trimmed; at most :data:`PRIVACY_NOTICE_TEXT_MAX`
+    characters, no control characters but line breaks and tabs, no direction-changing format
+    characters (:data:`_DIRECTION_CHARACTERS`)."""
+    text = value.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if len(text) > PRIVACY_NOTICE_TEXT_MAX:
+        raise SettingValueError(
+            key,
+            "setting_text_too_long",
+            f"{key}: en çok {PRIVACY_NOTICE_TEXT_MAX} karakter olabilir",
+            limit=PRIVACY_NOTICE_TEXT_MAX,
+        )
+    if any(
+        char in _DIRECTION_CHARACTERS
+        or (unicodedata.category(char) in ("Cc", "Cs") and char not in "\n\t")
+        for char in text
+    ):
+        raise SettingValueError(
+            key,
+            "setting_text_characters",
+            f"{key}: kontrol karakteri ya da yön değiştiren biçim karakteri içeremez (satır sonu "
+            "ve sekme kullanılabilir)",
+        )
+    return text
 
 
 def _networks(key: str, value: list[Any]) -> list[str]:

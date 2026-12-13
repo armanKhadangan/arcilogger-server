@@ -19,6 +19,7 @@ from arcilogger_db.settings import (
     AT_MOST_SETTINGS,
     DEFAULT_SETTINGS,
     LOCKED_KEYS,
+    PRIVACY_NOTICE_CODES,
     REAUTH_KEYS,
     SETTING_ERRORS,
     SettingValueError,
@@ -34,6 +35,19 @@ from arcilogger_db.settings_admin import change_setting, reset_setting
 #: ``validate_setting``.
 REFUSALS: list[tuple[str, Any, str, str]] = [
     ("no.such.key", 1, "setting_unknown", "bilinmeyen ayar: no.such.key"),
+    (
+        "privacy.notice_text_tr",
+        "x" * 20_001,
+        "setting_text_too_long",
+        "privacy.notice_text_tr: en çok 20000 karakter olabilir",
+    ),
+    (
+        "privacy.notice_text_en",
+        "Notice\u202etext",
+        "setting_text_characters",
+        "privacy.notice_text_en: kontrol karakteri ya da yön değiştiren biçim karakteri içeremez "
+        "(satır sonu ve sekme kullanılabilir)",
+    ),
     (
         "rules.internal_networks",
         ["172.20.41.17/24"],
@@ -374,9 +388,11 @@ def test_every_refusal_has_a_code_and_both_texts(
 def test_every_code_of_the_catalogue_is_a_refusal() -> None:
     # The codes of the exit rules of nat.egresses (arcilogger_db.egress) are refusals of
     # validate_egresses, which the settings module wraps; they are produced by its own tests.
-    # The codes of the rules between keys are refusals of check_settings_together (below).
+    # The codes of the rules between keys are refusals of check_settings_together (below; the
+    # privacy notice's rules in test_settings_privacy_notice.py).
     assert set(SETTING_ERRORS) >= EGRESS_ERROR_CODES
     together = {code for _, *codes in AT_MOST_SETTINGS.values() for code in codes}
+    together |= set(PRIVACY_NOTICE_CODES)
     assert {code for _, _, code, _ in REFUSALS} | EGRESS_ERROR_CODES | together == set(
         SETTING_ERRORS
     )

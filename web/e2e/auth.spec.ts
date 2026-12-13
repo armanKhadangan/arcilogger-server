@@ -185,6 +185,34 @@ test.describe('sign-in', () => {
     expect(api.byName('can.ozturk')?.password).toBe('mavi bisiklet kırk iki limon');
   });
 
+  test("the organisation's own KVKK notice replaces the draft, as plain text", async ({ page }) => {
+    // Finding E3: the text an administrator stored (fictional), no draft badge, markup as typed.
+    const api = await mockApi(page, {
+      signedInAs: 'ayse.yilmaz',
+      privacyVersion: '2026-1',
+      privacyText: {
+        tr: 'Örnek A.Ş. çalışan aydınlatma metni.\n\n<b>İkinci</b> paragraf.',
+      },
+    });
+    api.get('ayse.yilmaz').privacy_accepted = false;
+    await page.goto('/');
+    const notice = page.getByRole('dialog', { name: /KVKK bilgilendirmesi/ });
+    await expect(notice).toBeVisible();
+    await expect(notice.getByText('Taslak — hukuk müşaviri onayı gerekir')).toHaveCount(0);
+    const text = notice.getByRole('region', { name: 'Aydınlatma metni' });
+    await expect(text.locator('p')).toHaveText([
+      'Örnek A.Ş. çalışan aydınlatma metni.',
+      '<b>İkinci</b> paragraf.',
+    ]);
+    await expect(text.locator('b')).toHaveCount(0);
+    await expect(notice.getByText('Bilgilendirme sürümü: 2026-1')).toBeVisible();
+    await expectNoA11yViolations(page);
+    await notice.getByRole('checkbox', { name: 'Bu bilgilendirmeyi okudum ve anladım.' }).check();
+    await notice.getByRole('button', { name: 'Onaylıyorum' }).click();
+    await expect(notice).toBeHidden();
+    expect(api.callsTo('POST', '/auth/privacy-notice')[0]?.body).toEqual({ version: '2026-1' });
+  });
+
   test('keyboard focus follows the sign-in steps', async ({ page }) => {
     const api = await mockApi(page);
     api.users.push({

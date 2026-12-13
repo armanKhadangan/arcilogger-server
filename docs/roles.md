@@ -18,7 +18,9 @@
 - Kişisel veri gören roller — bu sürümde **dört rolün hepsi** — ilk girişte ve her yeni sürümde
   bir kez **KVKK bilgilendirmesini** onaylar; her onay denetim kaydına yazılır. Onay verilmeden
   kişi düzeyinde veri döndüren uç noktalar 403 `privacy_notice_required` yanıtı verir (sunucu
-  tarafında zorunlu; `require_privacy_notice`).
+  tarafında zorunlu; `require_privacy_notice`). Gösterilen metin, kuruluşun ayarlara kaydettiği
+  kendi metnidir (`privacy.notice_text_tr`/`_en`; yalnızca Yönetici değiştirir, parola onayıyla
+  ve yeni bir sürümle); kayıtlı metin yoksa "Taslak" işaretli yerleşik taslak gösterilir.
 - Kullanıcı ekleme, rol değiştirme, parola/TOTP sıfırlama yalnızca Yönetici içindir ve son 5 dakika
   içinde parolanın yeniden girilmesini ister.
 - **Lisans sayfası** (Ayarlar → Lisans: istek kodu, lisans dosyası yükleme ve kaldırma, geçmiş)
@@ -42,7 +44,9 @@ names, MAC/IP addresses, host names and URLs; pseudonyms only with
 `usage.pseudonymize_anonymous_role`, and only for roles without `usage.person`. TOTP is mandatory
 for admin and auditor. Roles that see person-level data — in this release all four roles —
 accept the KVKK notice once per version; the server refuses person-level endpoints until they
-did (`require_privacy_notice`).
+did (`require_privacy_notice`). The text shown is the organisation's own, stored in the settings
+(`privacy.notice_text_tr`/`_en`; changed only by administrators, with a re-authentication and a
+new version), or the built-in draft marked "Taslak" while none is stored.
 User management is admin-only and needs a re-authentication within the last five minutes.
 The licence page (Settings → Licence: request code, upload and removal of the licence file,
 history) needs `settings.manage` (administrators; upload and removal also a recent
@@ -482,8 +486,11 @@ your legal counsel before you hand it to an inspection. Details:
 3. **KVKK bilgilendirmesi kimler için?** Şartname 3.3 "her yönetici kullanıcıya" der. Uygulama,
    kişi düzeyinde veri gören tüm rollere gösterir; sahibin 2026-10-20 kararından beri rapor
    izleyici de adları gördüğü için bu dört rolün hepsidir (yönetici, denetçi, İK, rapor izleyici).
-   Metnin kendisi (web arayüzü, i18n) hukuk müşaviri onayından geçmelidir; sürüm
-   `privacy.notice_version` ayarıdır.
+   Yerleşik metin bir taslaktır (penceredeki "Taslak" işareti); kuruluş, hukuk müşavirince
+   onaylanan kendi metnini Ayarlar → Uygulama ayarları → "Oturum, parola ve gizlilik" altında
+   `privacy.notice_text_tr` (isteğe bağlı `privacy.notice_text_en`) ayarına kaydeder, pencere
+   onu taslak işareti olmadan gösterir. Sürüm `privacy.notice_version` ayarıdır; metin yalnızca
+   yeni bir sürümle değişir ve herkes yeniden kabul eder ([AYARLAR.md](AYARLAR.md)).
 4. **Rapor İzleyici ve tam panel:** şartname panel için ✔ verir; panelde güvenlik uyarıları ve mühür
    durumu da var. İzleyici bunları görsün mü, yoksa yalnızca kullanım kutularını mı?
 5. **Tabloda olmayan sayfalar** (Kaynaklar, Cihazlar ve Kişiler, Güvenlik, Raporlar, Sistem):

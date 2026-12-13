@@ -210,7 +210,13 @@ describe('KVKK notice', () => {
         return jsonResponse(
           200,
           makeMe('hr', {
-            privacy_notice: { version: '3', accepted, required: true },
+            privacy_notice: {
+              version: '3',
+              accepted,
+              required: true,
+              text_tr: null,
+              text_en: null,
+            },
             next: accepted ? 'done' : 'privacy_notice',
           }),
         );
@@ -240,7 +246,15 @@ describe('KVKK notice', () => {
 
   it('is not shown to roles that see no person-level data', async () => {
     fakeApi(
-      makeMe('viewer', { privacy_notice: { version: '1', accepted: false, required: false } }),
+      makeMe('viewer', {
+        privacy_notice: {
+          version: '1',
+          accepted: false,
+          required: false,
+          text_tr: null,
+          text_en: null,
+        },
+      }),
     );
     renderApp('/');
     await screen.findByRole('heading', { level: 1, name: 'Panel' });

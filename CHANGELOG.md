@@ -16,6 +16,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   stops when the Python packages differ from `uv.lock` or a package declares no licence and ships
   no licence text; a package without a licence text is listed and reported
   (`tools/release/third_party_notices.py`).
+- **The organisation's own KVKK notice text.** An administrator can store the notice text the
+  organisation's counsel approved (`privacy.notice_text_tr`, optionally `privacy.notice_text_en`,
+  on the settings page); the dialog every user must accept then shows it instead of the built-in
+  draft and without its "Taslak" label. A text change needs a new `privacy.notice_version` in the
+  same save, and a version users already accepted cannot be used again, so everyone accepts the
+  new text. Without a stored text nothing changes.
 
 ### Security
 - **The web interface uses i18next 26.3.4 and the API opentelemetry-api 1.46.1**: fixes

@@ -272,6 +272,7 @@
       "audit": "Kişisel veri içeren görüntüleme ve dışa aktarma işlemleri ile bu bilgilendirmeyi onaylamanız denetim kaydına yazılır.",
       "storage": "Veriler şirketin kendi sunucusunda tutulur, yurt dışına aktarılmaz ve saklama süresi sonunda imha edilir. Ayrıntılar için şirketin aydınlatma metnine ve saklama-imha politikasına bakın."
     },
+    "organisationText": "Aydınlatma metni",
     "version": "Bilgilendirme sürümü: {{version}}",
     "readConfirm": "Bu bilgilendirmeyi okudum ve anladım.",
     "accept": "Onaylıyorum"
@@ -464,6 +465,7 @@
       "min": "En az {{min}}.",
       "range": "{{min}}–{{max}} arası.",
       "onePerLine": "Her satıra bir değer.",
+      "textLength": "{{length}} / {{max}} karakter",
       "default": "Varsayılan: {{value}}",
       "changed": "Son değişiklik: {{by}}, {{time}}",
       "reset": "Varsayılana dön",
@@ -510,6 +512,7 @@
         "serverSecondsMin": "Kira süresi en az {{min}} saniye olmalı.",
         "integerList": "Her satıra 0 ya da daha büyük bir tam sayı yazın.",
         "object": "Geçerli bir JSON nesnesi girin.",
+        "textTooLong": "En çok {{max}} karakter girilebilir.",
         "breakCount": "$t(settings.application.weekdays.{{day}}): bir günde en çok {{max}} mola olabilir.",
         "breakTime": "$t(settings.application.weekdays.{{day}}): mola saatlerini SS:DD biçiminde girin (ör. 12:30).",
         "breakShort": "$t(settings.application.weekdays.{{day}}): her mola en az {{min}} dakika olmalı.",

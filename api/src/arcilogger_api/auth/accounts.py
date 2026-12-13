@@ -48,7 +48,7 @@ from arcilogger_api.security import (
 )
 from arcilogger_core.timeutil import utc_now
 from arcilogger_db.models import PrivacyNoticeAcceptance, User, UserRecoveryCode, UserSession
-from arcilogger_db.settings import get_setting, get_settings
+from arcilogger_db.settings import PRIVACY_NOTICE_TEXT_KEYS, get_setting, get_settings
 
 #: Same rule as the ``users.username`` check constraint.
 USERNAME_PATTERN: Final = re.compile(r"^[a-z0-9][a-z0-9._-]{1,63}$")
@@ -348,6 +348,19 @@ def privacy_required(role: str) -> bool:
 
 def privacy_version(db: Session) -> str:
     return str(get_setting(db, "privacy.notice_version"))
+
+
+def privacy_texts(db: Session) -> tuple[str | None, str | None]:
+    """The organisation's own notice text, Turkish and English (``privacy.notice_text_tr``,
+    ``privacy.notice_text_en``); ``None`` for an empty one. Without a Turkish text there is no
+    organisation text (the web app shows its built-in draft), so the English one is ``None`` too
+    (the settings never store it alone).
+    """
+    texts = get_settings(db, keys=PRIVACY_NOTICE_TEXT_KEYS)
+    turkish, english = (texts.get(key) for key in PRIVACY_NOTICE_TEXT_KEYS)
+    if not isinstance(turkish, str) or not turkish:
+        return None, None
+    return turkish, english if isinstance(english, str) and english else None
 
 
 def privacy_accepted(db: Session, user_id: int, version: str) -> bool:

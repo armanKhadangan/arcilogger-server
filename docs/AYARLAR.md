@@ -117,6 +117,26 @@ takma adlandırılmasıyla ilgili uygulama ayarları, uyarı e-postası alıcıl
 derecesi; bekletilen bir değişikliğin iptali, **Geri al** ve tanılama paketi
 ([SECURITY.md](SECURITY.md) bölüm 7).
 
+**KVKK aydınlatma metni** ("Oturum, parola ve gizlilik" grubu: `privacy.notice_text_tr`, isteğe
+bağlı `privacy.notice_text_en` ve `privacy.notice_version`): kişi düzeyinde veri gören her
+kullanıcının kabul ettiği bilgilendirmenin metni. ARCILOGGER bu ayarlara hiçbir metin koymaz;
+boşken onay penceresi yerleşik taslak metni "Taslak — hukuk müşaviri onayı gerekir" işaretiyle
+gösterir. Kuruluşun hukuk müşavirince onaylanan metin buraya düz metin olarak yapıştırılır: her
+dil için en çok 20000 karakter, boş bir satır paragrafları ayırır, HTML ya da Markdown
+yorumlanmaz (yazıldığı gibi gösterilir), kontrol karakterleri (satır sonu ve sekme dışında) ve
+yön değiştiren biçim karakterleri kabul edilmez. Metin kayıtlıyken pencere onu taslak işareti
+olmadan gösterir; İngilizce arayüz İngilizce metni, o yoksa Türkçe metni gösterir. İngilizce
+metin Türkçe metin olmadan kaydedilemez. Metin (boşaltılıp yerleşik taslağa dönülmesi de) yalnızca
+**aynı kayıtta** `privacy.notice_version` henüz hiçbir kullanıcının kabul etmediği yeni bir
+sürüme değiştirilerek değiştirilir (`setting_notice_version_required`); böylece herkes yeni metni
+yeniden kabul eder. Kullanıcıların daha önce kabul ettiği bir sürüme geri dönülemez
+(`setting_notice_version_used`): o kabul başka bir metin içindi. Bu ayarları yalnızca yönetici
+değiştirir, son 5 dakika içinde parolasını yeniden girerek; her değişiklik eski ve yeni değeriyle
+denetim kaydına yazılır (`settings.change`). Konsol komutu `arcilogger-db settings set` tek bir
+ayarı değiştirdiği için metni değiştiremez: metin web arayüzünden, sürümle birlikte kaydedilir.
+Metni hazırlamak ve onaylatmak kuruluşun işidir; [legal/](legal/aydinlatma-metni-taslak.md)
+altındaki metin hukuk müşaviri onayı gerektiren bir taslaktır.
+
 **Arama ve canlı akış** grubu (`search.*`, `live.*`; [ADR-0015](adr/0015-search-live-sources.md))
 Arama ve Canlı Akış sayfalarının sınırlarıdır: hiçbir arama ya da akış log yüklemeyle (ingest)
 yarışmasın diye her isteğin bir süresi ve her kullanıcının bir payı vardır. Değerler başlangıç
