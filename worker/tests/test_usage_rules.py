@@ -70,6 +70,27 @@ def test_the_suffix_list_is_read_locally_never_downloaded(
     assert "usage.psl_file not used" in DomainNamer(str(tmp_path / "missing.dat")).warning
 
 
+def test_the_suffix_list_is_parsed_once_until_its_file_changes(tmp_path: Path) -> None:
+    """``usage.today`` makes a namer every minute: the list (a fifth of a second to parse) is
+    shared, and an administrator's file is read again once its size or time changes."""
+    assert DomainNamer()._psl is DomainNamer()._psl
+    assert DomainNamer()._psl is not DomainNamer(private_suffixes=True)._psl
+    listed = tmp_path / "public_suffix_list.dat"
+    listed.write_text(
+        "// ===BEGIN ICANN DOMAINS===\ncom\nyeni\n// ===END ICANN DOMAINS===\n", encoding="utf-8"
+    )
+    first = DomainNamer(str(listed))
+    assert DomainNamer(str(listed))._psl is first._psl
+    listed.write_text(
+        "// ===BEGIN ICANN DOMAINS===\ncom\nyeni\nornek.yeni\n// ===END ICANN DOMAINS===\n",
+        encoding="utf-8",
+    )
+    changed = DomainNamer(str(listed))
+    assert changed._psl is not first._psl
+    assert changed.registrable("a.b.ornek.yeni") == "b.ornek.yeni"
+    assert first.registrable("a.b.ornek.yeni") == "ornek.yeni"
+
+
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [

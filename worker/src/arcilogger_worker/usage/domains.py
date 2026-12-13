@@ -75,6 +75,23 @@ def _package_version() -> str:
         return "unknown"
 
 
+# Parsing a list takes about a fifth of a second and ``usage.today`` makes a namer every minute:
+# a parsed list is kept for the process, and a file's list until its size or time changes. The
+# list is only read after parsing (``privatesuffix``), so the namers may share it.
+@lru_cache(maxsize=2)
+def _bundled_list(only_icann: bool) -> Any:
+    return PublicSuffixList(only_icann=only_icann)
+
+
+@lru_cache(maxsize=4)
+def _file_list(path: str, size: int, mtime_ns: int, only_icann: bool) -> Any:
+    """The list in ``path``; ``size`` and ``mtime_ns`` only key the cache."""
+    data = Path(path).read_bytes()
+    if b"===BEGIN ICANN DOMAINS===" not in data:
+        raise ValueError("not a public_suffix_list.dat (no ICANN section)")
+    return PublicSuffixList(data.splitlines(), only_icann=only_icann)
+
+
 @dataclass
 class DomainNamer:
     """Registrable domain of a host name, cached (one instance per rollup run)."""
@@ -93,17 +110,14 @@ class DomainNamer:
         if self.psl_file:
             path = Path(self.psl_file)
             try:
-                data = path.read_bytes()
-                if b"===BEGIN ICANN DOMAINS===" not in data:
-                    raise ValueError("not a public_suffix_list.dat (no ICANN section)")
-                self._psl = PublicSuffixList(data.splitlines(), only_icann=only_icann)
                 stat = path.stat()
+                self._psl = _file_list(str(path), stat.st_size, stat.st_mtime_ns, only_icann)
                 self.source = f"{path} ({stat.st_size} bytes, mtime {int(stat.st_mtime)})"
             except (OSError, ValueError, UnicodeError) as exc:
                 self.warning = f"usage.psl_file not used: {type(exc).__name__}: {exc}"[:300]
                 log.warning("%s", self.warning)
         if self._psl is None:
-            self._psl = PublicSuffixList(only_icann=only_icann)
+            self._psl = _bundled_list(only_icann)
             self.source = f"bundled publicsuffixlist {_package_version()}"
 
     def registrable(self, host: str) -> str:
