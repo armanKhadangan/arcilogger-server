@@ -154,11 +154,18 @@ def test_a_session_the_test_role_may_not_end_is_left_in_the_template(
     ending = ["sessions arci_tpl_ornek", f"terminate {AUTOVACUUM}", f"terminate {OWN}"]
     assert admin.statements == ending
 
+    # every other error still raises, also a ProgrammingError of another SQLSTATE
+    statement = "SELECT pg_terminate_backend(pid) …"
     timeout = DriverError("canceling statement due to statement timeout", "57014")
-    refusal = OperationalError("SELECT pg_terminate_backend(pid) …", None, timeout)
-    monkeypatch.setattr(server, "_admin", BusyTemplateAdmin(busy=0, refusal=refusal))
-    with pytest.raises(OperationalError, match="statement timeout"):
-        server._terminate("arci_tpl_ornek")
+    missing = DriverError('relation "pg_stat_activity" does not exist', "42P01")
+    for error in (
+        OperationalError(statement, None, timeout),
+        ProgrammingError(statement, None, missing),
+    ):
+        monkeypatch.setattr(server, "_admin", BusyTemplateAdmin(busy=0, refusal=error))
+        with pytest.raises(type(error)) as raised:
+            server._terminate("arci_tpl_ornek")
+        assert raised.value is error
 
 
 def test_a_busy_template_is_copied_once_its_sessions_are_ended(
