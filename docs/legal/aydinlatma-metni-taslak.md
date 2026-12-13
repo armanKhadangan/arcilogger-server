@@ -46,8 +46,10 @@ toplanmaz. Web sayfalarının içeriği kaydedilmez; ziyaret edilen **adres** ka
 | Zamanlanmış kullanım raporları | Yukarıdaki özetlerden: şirket ve departman toplamları, etkinliği olan her kişi adıyla (siteler, kategoriler, engellenen denemeler, saatlik tablo), cihazlar, dikkat çeken değişiklikler; HTML e-posta, PDF ve Excel | ARCILOGGER; zamanlamaları ve alıcıları yönetici belirler |
 | Sistem ve güvenlik uyarıları | Uyarı kodu, zaman, kaynak (cihaz) adı ya da gönderen IP adresi; IP çakışmasında IP ve MAC adresleri; FortiGate DHCP'de istemcilerin geri çevirdiği havuz adresleri (en çok beş, MAC adresi ve cihaz adı olmadan; e-postaya yazılmaz); uyarıya eklenen notlar | ARCILOGGER denetimleri (log kaynağı sessiz, mühürleme, saat, disk, yedek, IP çakışması …) |
 
-Kural motoruyla tanımlanacak güvenlik kuralları sonraki bir sürümde planlanmaktadır; devreye
-alınmadan önce metin güncellenmelidir.
+Güvenlik kuralları (R01–R19) 0.5.0 sürümünden beri üründedir ([../UYARILAR.md](../UYARILAR.md)
+bölüm 9): R09, R13 ve R14 kişi düzeyinde kurallardır ve uyarılar webhook'lara da gönderilebilir.
+Bu taslak bu kuralları henüz kapsamaz; kullanılmadan önce güncellenmeli ve hukuk müşavirince
+gözden geçirilmelidir.
 
 ## 3. İşleme amaçları
 
@@ -183,10 +185,6 @@ ilişkisi hukuk müşavirince değerlendirilmelidir.
    çizelgeleri) ölçülülüğü, hangi rollerin göreceği ve şirketin çalışanlardan aldığı onayların
    (varsa) kapsamı. ARCILOGGER bu verileri varsayılan olarak adlarla gösterir; takma ad ayarı
    ve kişi düzeyinin kapatılması bölüm 5'tedir.
-7. Mola sürelerindeki kullanımın ölçülmesi ve Canlı Durum sayfasındaki anlık (son 1–15 dakika)
-   kişi düzeyindeki görünümün ölçülülüğü, çalışanlara nasıl duyurulacağı ve hangi rollerin
-   göreceği. ARCILOGGER ikisini de kullanımı zaten gören rollere aynı bilgilendirme ve denetimle
-   gösterir (sahibin varsayılanı); ayrı bir kapatma anahtarı yoktur.
 7. Zamanlanmış raporların alıcıları ve e-posta sağlayıcısı (şirket dışında ya da yurt dışında bir
    hizmet olup olmadığı).
 8. FortiGate aygıt tanımasının hangi arayüzlerde açılacağı: açıldığı arayüzlerin her oturum
@@ -194,3 +192,7 @@ ilişkisi hukuk müşavirince değerlendirilmelidir.
    olarak öğrenilen kullanıcı adı eklenir; bu alanlar ham kayıtlarla birlikte saklanır ve 5651
    raporlarında ve kanıt paketlerinde başka kişilerin aday oturumlarıyla birlikte görünür
    (ARCILOGGER ham kayıtları değiştirmez). Açma kararı şirketin ve hukuk müşavirinindir.
+9. Mola sürelerindeki kullanımın ölçülmesi ve Canlı Durum sayfasındaki anlık (son 1–15 dakika)
+   kişi düzeyindeki görünümün ölçülülüğü, çalışanlara nasıl duyurulacağı ve hangi rollerin
+   göreceği. ARCILOGGER ikisini de kullanımı zaten gören rollere aynı bilgilendirme ve denetimle
+   gösterir (sahibin varsayılanı); ayrı bir kapatma anahtarı yoktur.

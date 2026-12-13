@@ -646,6 +646,82 @@ def test_readme_status_names_the_real_placeholders() -> None:
     assert "docs/ILK-ADIMLAR.md" in readme
 
 
+def _settings_sections() -> dict[str, str]:
+    """The sections of the Ayarlar page (``SETTINGS_SECTIONS``): key → address."""
+    source = _read(ROOT / "web" / "src" / "lib" / "settings-sections.ts")
+    entries = source.split("export const SETTINGS_SECTIONS", 1)[1]
+    return dict(re.findall(r"key: '(\w+)',\s+to: '([\w/]+)'", entries))
+
+
+def _settings_section_labels() -> set[str]:
+    """Their labels in the interface; an area's locale file adds its own to the main one."""
+    locales = ROOT / "web" / "src" / "locales"
+    labels: dict[str, str] = {}
+    for path in (*sorted((locales / "areas").glob("*/tr.json")), locales / "tr.json"):
+        labels |= json.loads(_read(path)).get("settings", {}).get("sections", {})
+    return {labels[key] for key in _settings_sections()}
+
+
+def test_readme_status_names_every_working_page() -> None:
+    """The paragraph after "Çalışan sayfalar:" names every page of the main menu and every
+    section of the Ayarlar page by its label in the interface."""
+    readme = _read(ROOT / "README.md")
+    listed = _flat(readme.split("Çalışan sayfalar:", 1)[1].split("\n\n", 1)[0])
+    _, working = _placeholder_labels()
+    labels = working | _settings_section_labels()
+    assert sorted(label for label in labels if label not in listed) == []
+
+
+#: The bullet of section 7 that names the menu's pages, per first-steps guide.
+MENU_BULLET: Final = {
+    "ILK-ADIMLAR.md": "- Menüdeki bütün sayfalar çalışır:",
+    "FIRST-STEPS.md": "- Every page of the menu works:",
+}
+
+
+@pytest.mark.parametrize("name", sorted(MENU_BULLET))
+def test_first_steps_name_every_page_of_the_menu(name: str) -> None:
+    listed = _flat(_section(_doc(name), MENU_BULLET[name], "\n- **"))
+    _, working = _placeholder_labels()
+    assert sorted(label for label in working if label not in listed) == []
+
+
+#: What the documents said before the security rules, the rule editor and the webhooks (Wave 6),
+#: the last placeholder pages (Wave 4), the NAS copy of the backups and the download of the
+#: revocation lists (Wave 5) shipped.
+SHIPPED_FEATURE_STALE: Final = (
+    "güvenlik kurallarının geri kalanı (kural motoru)",
+    "kural düzenleyici ve webhook'lar yok",
+    "webhook'lar sonraki sürümdedir",
+    "webhooks come later",
+    "There is no rule engine",
+    "the rule engine and its detections (M5)",
+    "No rule editor yet",
+    "Other menu entries are placeholders",
+    "güvenlik kuralları sonraki bir sürümde planlanmaktadır",
+    "(harici disk, bir NAS) kopyalama elle yapılır",
+    "(external disk, a NAS) is done by hand",
+    "SİL indirme henüz yok",
+    "SİL kontrolü (henüz yok)",
+)
+
+
+def _customer_documents() -> list[Path]:
+    """README.md, web/README.md and every document of docs/ except the decision records
+    (docs/adr/), which keep their history."""
+    adr = DOCS / "adr"
+    documents = [path for path in sorted(DOCS.rglob("*.md")) if adr not in path.parents]
+    return [ROOT / "README.md", ROOT / "web" / "README.md", *documents]
+
+
+@pytest.mark.parametrize(
+    "path", _customer_documents(), ids=lambda p: p.relative_to(ROOT).as_posix()
+)
+def test_no_document_says_a_shipped_feature_is_missing_or_planned(path: Path) -> None:
+    flat = _flat(_read(path))
+    assert [stale for stale in SHIPPED_FEATURE_STALE if stale in flat] == []
+
+
 def test_changelog_describes_the_shipped_version() -> None:
     version = tomllib.loads(_read(ROOT / "pyproject.toml"))["project"]["version"]
     changelog = _read(ROOT / "CHANGELOG.md")
@@ -1008,6 +1084,24 @@ def test_both_legal_drafts_name_email_as_the_way_records_leave_the_server() -> N
     assert "E-posta sağlayıcısının şirket dışında ya da yurt dışında" in questions
     information_questions = _doc("legal/aydinlatma-metni-taslak.md").partition("## 9.")[2]
     assert "e-posta sağlayıcısı (şirket dışında ya da yurt dışında" in _flat(information_questions)
+
+
+def test_information_text_numbers_its_questions_once() -> None:
+    """The retention draft cites a question of the information text by its number ("bölüm 9,
+    soru 7"): the numbers run 1, 2, 3 … and the cited one asks about the mail provider."""
+    questions = re.findall(
+        r"^(\d+)\. (.*(?:\n {3}.*)*)",
+        _doc("legal/aydinlatma-metni-taslak.md").partition("## 9.")[2],
+        flags=re.MULTILINE,
+    )
+    numbers = [int(number) for number, _ in questions]
+    assert numbers == list(range(1, len(numbers) + 1))
+    cited = re.search(
+        r"aydınlatma metni bölüm 9, soru (\d+)",
+        _flat(_doc("legal/saklama-imha-politikasi-taslak.md")),
+    )
+    assert cited is not None
+    assert "e-posta sağlayıcısı" in _flat(dict(questions)[cited.group(1)])
 
 
 def test_documents_say_who_sees_which_device_a_person_used() -> None:
@@ -1658,6 +1752,53 @@ def test_licence_guides_list_the_modules(name: str) -> None:
     assert next(item for item in MODULES if item.key == CORE_MODULE).always
 
 
+#: Where a text lists the paid modules, between two marks, and how it names them: by their
+#: Turkish or English name, or by their registry key.
+PAID_MODULE_LISTS: Final[dict[str, tuple[str, str, str, str]]] = {
+    "README": ("README.md", "- **Lisans:**", "## Nasıl çalışır?", "tr"),
+    "web/README": (
+        "web/README.md",
+        "## Licence (offline licensing)",
+        "- `src/lib/license.ts`",
+        "tr",
+    ),
+    "ILK-ADIMLAR-7": ("docs/ILK-ADIMLAR.md", "- **Ücretli modüller**", "\n- **", "tr"),
+    "ILK-ADIMLAR-17": ("docs/ILK-ADIMLAR.md", "## 17.", "\n2. ", "tr"),
+    "FIRST-STEPS-7": ("docs/FIRST-STEPS.md", "- **Paid modules**", "\n- **", "en"),
+    "FIRST-STEPS-17": ("docs/FIRST-STEPS.md", "## 17.", "\n2. ", "en"),
+    "ARCHITECTURE": ("docs/ARCHITECTURE.md", "## Licensing (where", "| Where | What |", "key"),
+}
+
+
+@pytest.mark.parametrize("where", sorted(PAID_MODULE_LISTS))
+def test_texts_listing_the_paid_modules_name_every_one(where: str) -> None:
+    """A module added to the registry (``security_rules``, Wave 6) is named wherever a text
+    lists the paid modules, the way that text names the others."""
+    path, start, end, language = PAID_MODULE_LISTS[where]
+    listed = _flat(_section(_read(ROOT / path), start, end))
+    names = [
+        f"`{item.key}`" if language == "key" else _module_name(item.key, language)
+        for item in MODULES
+        if item.key != CORE_MODULE
+    ]
+    assert [name for name in names if name not in listed] == [], where
+
+
+def test_architecture_names_every_gate_of_a_paid_module() -> None:
+    """The table under "It is checked in exactly these places" names every API area and every
+    worker job a paid module gates (``usage.*`` stands for the usage jobs)."""
+    section = _section(_doc("ARCHITECTURE.md"), "## Licensing (where", "**Never touched")
+    rows = _table_rows(section, r"`(Arci\w+)`")
+    api, worker = rows["ArciApi"][1], rows["ArciWorker"][1]
+    areas = sorted(area for area, module in _api_areas().items() if module is not None)
+    assert [area for area in areas if area not in api] == []
+    jobs = [job.name for job in default_jobs(60) if job.module is not None]
+    missing = [name for name in jobs if f"`{name}`" not in worker]
+    if "`usage.*`" in worker:
+        missing = [name for name in missing if not name.startswith("usage.")]
+    assert missing == []
+
+
 @pytest.mark.parametrize("name", LICENSE_DOCS)
 def test_licence_guides_classify_every_api_area(name: str) -> None:
     """Section 2.2: every area of the API with the module that gates it, so the 5651-Temel list
@@ -2084,6 +2225,14 @@ def test_installer_and_first_steps_point_to_the_settings_guide() -> None:
     for name in ("ILK-ADIMLAR.md", "FIRST-STEPS.md", "KURULUM.md", "INSTALL.md"):
         guide = "AYARLAR.md" if name in ("ILK-ADIMLAR.md", "KURULUM.md") else "SETTINGS.md"
         assert f"]({guide})" in _doc(name), name
+
+
+@pytest.mark.parametrize("name", SETTINGS_DOCS)
+def test_settings_guides_list_every_section_of_the_settings_page(name: str) -> None:
+    """Section 1's table has a row for every section of the Ayarlar page, by its address."""
+    table = _section(_doc(name), "## 1.", "## 2.")
+    addresses = _settings_sections().values()
+    assert [address for address in addresses if f"`{address}`" not in table] == []
 
 
 #: Section 2's severity words, per document (the first word of the severity cell).

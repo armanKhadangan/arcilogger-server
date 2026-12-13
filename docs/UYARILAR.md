@@ -7,7 +7,8 @@
 
 Bu belge her uyarı kodunun anlamını, eşiğini ve ne yapılacağını, uyarı e-postasının kurulumunu ve
 neyi içerip neyi **asla** içermediğini, **Güvenlik** sayfasındaki durumları ve notları (bölüm 8)
-anlatır. Kural motoru (YAML kuralları, kural düzenleyici) ve webhook'lar sonraki sürümdedir (M5).
+anlatır. Güvenlik kuralları (R01–R19) ürünle gelir ve kural düzenleyicide ayarlanır (yeni kural
+yazılmaz); kurallar, kural düzenleyici ve webhook'lar bölüm 9'dadır.
 
 ## 1. Nasıl çalışır
 

@@ -74,7 +74,7 @@ java -jar tss-client-console-3.1.33.jar -k  <sunucu> <port> <müşteri no> <paro
 | K7 | İzin verilen istek sıklığı / hız sınırı | Yeniden deneme planı | Açık |
 | K8 | `identity` başlığının tam ASN.1 yapısı; PBKDF2 tuzu IV ile aynı mı? | `native` sağlayıcı | Açık |
 | K9 | Çıkış kodları ve konsol çıktısı dili/kod sayfası (cp1254?) | Günlükler | Açık |
-| K10 | Kök ve ara sertifikaların indirileceği kesin adresler, SİL adresleri | `tsa.roots_dir`, SİL kontrolü (henüz yok) | Açık |
+| K10 | Kök ve ara sertifikaların indirileceği kesin adresler, SİL adresleri | `tsa.roots_dir`; SİL indirme ve kontrolü (`[tsa] crl_urls`, boşsa sertifikalardaki dağıtım noktaları; programda yazılı adres yoktur — [ZAMAN-DAMGASI.md](ZAMAN-DAMGASI.md) bölüm 4) | Açık |
 
 ## 4. Bağlantı testi (kurulumda)
 

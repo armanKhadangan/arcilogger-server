@@ -474,7 +474,10 @@ alanı); ekrandaki her satır ayrıca Türkçe ve İngilizce açıklamasını ta
   doğrulanacak ([kamusm.md](kamusm.md) K1, K5, K6). `verify.py` ikisini de kabul eder. EKU kritik
   değilse kurum `tsa.require_critical_eku = false` ayarını kullanabilir; bu seçim her manifeste
   mühürlenir ve `verify.py` o günler için hata yerine uyarı verir.
-- Kamu SM kök sertifikalarının ve SİL'lerin kesin adresleri (K10); SİL indirme henüz yok.
+- Kamu SM kök sertifikalarının ve SİL'lerin kesin adresleri (K10). SİL'leri `CrlFetch` görevi her
+  gün indirir (`arcilogger-core crl fetch`); programda yazılı bir SİL adresi yoktur: adresler
+  `[tsa] crl_urls` ayarından, boşsa sertifikalardaki dağıtım noktalarından alınır
+  ([ZAMAN-DAMGASI.md](ZAMAN-DAMGASI.md) bölüm 4).
 - Kamu SM sertifika profili (K6): TSA sertifikasında keyUsage (digitalSignature / nonRepudiation),
   ara ve kök sertifikalarda keyCertSign ve pathLenConstraint; tamsayıların en kısa DER biçimiyle
   kodlanması. `verify.py` bunları zorunlu tutar; gerçek Kamu SM damgalarıyla denenmeli.

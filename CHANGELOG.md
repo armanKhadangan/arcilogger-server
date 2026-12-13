@@ -28,6 +28,18 @@ service stop and a security update of the web interface (react-router). Upgradin
 - **The web interface uses react-router 7.18.7** (#358, #359): fixes GHSA-qhgm-jj2j-75wj and
   GHSA-2rq8-3rm6-2w8f, rated High by the build's vulnerability scan.
 
+### Documentation
+- **The guides describe what 0.5.0 shipped.** README, ILK-ADIMLAR/FIRST-STEPS, UYARILAR/ALERTS,
+  ARCHITECTURE and web/README still called the security rules, the rule editor and the webhooks
+  planned or missing; they now describe them, name the fourth paid module (Güvenlik kuralları /
+  Security rules) and list every page, Canlı Durum, Veritabanı and the two settings pages
+  included. AYARLAR/SETTINGS have rows for Güvenlik kuralları and Webhook'lar. The daily download
+  of the revocation lists (`CrlFetch`) and the automatic NAS copy of the backups
+  (`[backup] mirror_target`) are no longer described as missing. The information-notice draft
+  (`docs/legal/aydinlatma-metni-taslak.md`) says the rules are in the product and not yet covered
+  by the draft, and numbers its open questions once. New tests keep these lists in step with the
+  code (the menu, the settings sections, the licence modules and their gates).
+
 ### Tests and CI
 - A flaky webhook test fixed at its cause, with no bound raised and no assertion loosened (#328):
   the webhook test receiver does each TLS handshake in its request's own thread instead of in

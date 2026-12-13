@@ -2774,7 +2774,7 @@
       "engine": "Kullanım verileri henüz hesaplanamıyor; önizleme, kullanım motoru kurulunca açılır.",
       "engineRun": "Rapor hazırlanamadı: kullanım verileri henüz hesaplanamıyor. Kullanım motoru kurulunca yeniden çalıştırın.",
       "smtpTitle": "E-posta gönderimi kapalı",
-      "smtp": "Sunucuda e-posta gönderimi açık değil ([smtp] enabled = false). Kurulumu için İLK-ADIMLAR.md bölüm 9 ve UYARILAR.md bölüm 4'e bakın; raporu şimdilik yalnız dosya olarak oluşturmak için e-posta seçeneğini kaldırın.",
+      "smtp": "Sunucuda e-posta gönderimi açık değil ([smtp] enabled = false). Kurulumu için ILK-ADIMLAR.md bölüm 9 ve UYARILAR.md bölüm 4'e bakın; raporu şimdilik yalnız dosya olarak oluşturmak için e-posta seçeneğini kaldırın.",
       "recipients": "Bu işlem için en az bir alıcı gerekiyor: zamanlamaya alıcı ekleyin (Düzenle) ya da raporu e-postasız çalıştırın."
     },
     "description": "Zamanlanmış raporlar (gün sonu, tam gün, haftalık, aylık): alıcılar, biçimler, önizleme, elle çalıştırma ve gönderim geçmişi.",
