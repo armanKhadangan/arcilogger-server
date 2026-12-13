@@ -127,6 +127,9 @@ def test_every_other_path_is_locked_with_its_reason() -> None:
     assert locked["database.password"] == "security"
     assert locked["usage.pseudonym_key"] == "security"
     assert locked["backup.pg_dump"] == "security"
+    # The web interface's certificate and private key: written by the installer only.
+    assert locked["web.tls_certificate_file"] == "security"
+    assert locked["web.tls_key_file"] == "security"
     assert locked["api.port"] == "service"
     assert locked["worker.interval_seconds"] == "service"
     assert locked["collector.unknown_senders"] == "collector"

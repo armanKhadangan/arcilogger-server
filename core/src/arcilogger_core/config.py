@@ -494,6 +494,57 @@ class WorkerConfig(_Model):
     interval_seconds: int = Field(default=60, ge=5, le=3600)
 
 
+#: Characters a ``[web]`` path may not hold: Caddy reads the path inside a quoted token of the
+#: Caddyfile (``"``), expands ``{…}`` there, and a control character is never part of a file name.
+_WEB_PATH_FORBIDDEN = re.compile(r'["{}\x00-\x1f\x7f]')
+
+
+class WebConfig(_Model):
+    """The web interface's HTTPS certificate (Windows service ``ArciWeb``, Caddy).
+
+    Without both keys (the default) Caddy issues the certificates from its own internal CA
+    (``tls internal``), whose root certificate is installed on the users' PCs. With both keys
+    Caddy serves the organisation's own certificate (e.g. from its enterprise PKI): PEM files,
+    the certificate first and its intermediates after it, and an unencrypted private key. They
+    belong in the folder ``web-tls`` next to this file (``C:\\ProgramData\\ARCILOGGER\\web-tls``),
+    which only administrators, SYSTEM and ArciWeb can read. The installer checks them
+    (``arcilogger-core web-tls-check``, :mod:`arcilogger_core.webtls`) and writes them into
+    ArciWeb's service definition, so a change of these keys needs the installer again; a renewed
+    certificate written over the same files needs only ``Restart-Service ArciWeb``.
+    """
+
+    tls_certificate_file: Path | None = None
+    tls_key_file: Path | None = None
+
+    @field_validator("tls_certificate_file", "tls_key_file")
+    @classmethod
+    def _plain_absolute(cls, value: Path | None) -> Path | None:
+        if value is None:
+            return value
+        text = str(value)
+        if _WEB_PATH_FORBIDDEN.search(text):
+            raise ValueError('a [web] path may not contain ", {, } or control characters')
+        if not (value.is_absolute() or PureWindowsPath(text).is_absolute()):
+            raise ValueError(
+                "a [web] path must be absolute, e.g. C:/ProgramData/ARCILOGGER/web-tls/…"
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _both_or_neither(self) -> WebConfig:
+        if (self.tls_certificate_file is None) != (self.tls_key_file is None):
+            raise ValueError(
+                "web.tls_certificate_file and web.tls_key_file are set together (or neither: "
+                "Caddy's internal CA)"
+            )
+        return self
+
+    @property
+    def own_certificate(self) -> bool:
+        """Whether Caddy serves the organisation's certificate instead of its internal CA's."""
+        return self.tls_certificate_file is not None
+
+
 # -- Scheduled database backup (area B, ADR-0009) -------------------------------------------------
 
 
@@ -701,6 +752,7 @@ class Config(_Model):
     api: ApiConfig = ApiConfig()
     ingest: IngestConfig = IngestConfig()
     worker: WorkerConfig = WorkerConfig()
+    web: WebConfig = WebConfig()
     backup: BackupConfig = BackupConfig()
     smtp: SmtpConfig = SmtpConfig()
     webhooks: tuple[WebhookConfig, ...] = ()

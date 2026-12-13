@@ -1263,6 +1263,75 @@ function Get-ArciApiEndpoint {
     }
 }
 
+function Get-ArciWebTls {
+    <#
+    .SYNOPSIS
+        Which certificate Caddy (ArciWeb) serves, from [web] of arcilogger.toml: Mode 'internal'
+        (Caddy's internal CA, the default: neither key) or 'files' (the organisation's own
+        certificate), with CertificateFile and KeyFile in forward slashes for ArciWeb.xml ('' for
+        'internal').
+    .DESCRIPTION
+        Problem is $null, or why the installer refuses [web] before it changes anything: only
+        one of tls_certificate_file / tls_key_file, a path that is not absolute or holds ", {, }
+        or a control character (Caddy reads it inside a quoted Caddyfile token), or a file
+        outside <ProgramDataDir>\web-tls, the one folder whose rights the installer keeps to
+        administrators, SYSTEM and ArciWeb. The contents (PEM, key, validity, names) are checked
+        by arcilogger-core web-tls-check (arcilogger_core.webtls) of the new program.
+    #>
+    [CmdletBinding()]
+    param([AllowNull()]$Config, [Parameter(Mandatory = $true)][string]$ProgramDataDir)
+    $certificate = [string](Get-ArciConfigValue -Config $Config -Path 'web.tls_certificate_file' -Default '')
+    $key = [string](Get-ArciConfigValue -Config $Config -Path 'web.tls_key_file' -Default '')
+    if (-not $certificate -and -not $key) {
+        return [pscustomobject]@{ Mode = 'internal'; CertificateFile = ''; KeyFile = ''; Problem = $null }
+    }
+    $problem = $null
+    if (-not $certificate -or -not $key) {
+        $problem = '[web] tls_certificate_file ve tls_key_file birlikte verilir (ya da ikisi de verilmez: Caddy''nin iç CA''sı) [are set together, or neither: Caddy''s internal CA]'
+    }
+    $windows = [System.IO.Path]::DirectorySeparatorChar -eq [char]'\'
+    $folder = [System.IO.Path]::GetFullPath((Join-Path $ProgramDataDir 'web-tls')).TrimEnd([char[]]@('\', '/'))
+    foreach ($item in @(@('tls_certificate_file', $certificate), @('tls_key_file', $key))) {
+        $name = $item[0]
+        $path = $item[1]
+        if ($problem -or -not $path) { continue }
+        if ($path -match '["{}\x00-\x1f\x7f]') {
+            $problem = '[web] {0} ", {{, }} ya da denetim karakteri içeremez [may not contain ", {{, }} or control characters]: {1}' -f $name, $path
+            continue
+        }
+        $absolute = $(if ($windows) { $path -match '^([A-Za-z]:[\\/]|[\\/]{2}[^\\/])' } else { [System.IO.Path]::IsPathRooted($path) })
+        if (-not $absolute) {
+            $problem = '[web] {0} tam bir yol olmalı [must be an absolute path]: {1}' -f $name, $path
+            continue
+        }
+        $parent = [System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($path)).TrimEnd([char[]]@('\', '/'))
+        if (-not [string]::Equals($parent, $folder, $(if ($windows) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }))) {
+            $problem = '[web] {0} ({1}) {2} klasöründe olmalı: kurulum yalnızca bu klasörün izinlerini yöneticilere, SYSTEM''e ve ArciWeb''e sınırlar [must be in that folder: the installer keeps its rights to administrators, SYSTEM and ArciWeb]' -f $name, $path, $folder
+        }
+    }
+    [pscustomobject]@{
+        Mode = 'files'; CertificateFile = $certificate.Replace('\', '/'); KeyFile = $key.Replace('\', '/'); Problem = $problem
+    }
+}
+
+function Get-ArciPemCertificateSha256 {
+    <#
+    .SYNOPSIS
+        SHA-256 (lower-case hex) of the first certificate of a PEM file, the server certificate
+        of [web] tls_certificate_file: what Test-ArciHttpsHealth -CertificateSha256 pins.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $text = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::ASCII)
+    $block = [regex]::Match($text, '-----BEGIN CERTIFICATE-----([A-Za-z0-9+/=\s]+)-----END CERTIFICATE-----')
+    if (-not $block.Success) { throw ("PEM sertifikası yok [no PEM certificate]: {0}" -f $Path) }
+    $der = [Convert]::FromBase64String(($block.Groups[1].Value -replace '\s', ''))
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $digest = $sha.ComputeHash($der) } finally { $sha.Dispose() }
+    ([System.BitConverter]::ToString($digest) -replace '-', '').ToLowerInvariant()
+}
+
 function Test-ArciProxyTrust {
     <#
     .SYNOPSIS
@@ -2095,7 +2164,8 @@ function Get-ArciAclPlan {
           folders (inherited by folders, not by files), so it finds the oldest spool day by file
           name for the licence decision like the API (licensing contract 3.4) without reading
           raw logs. It reads the agent's status, journal and the system journal (audit import).
-        - Web (Caddy): only its own data folder (internal CA private key) and the logs.
+        - Web (Caddy): only its own data folder (internal CA private key), the logs and, read
+          only, web-tls (the organisation's own certificate and key, [web]).
         - install\ (the installer's own state, firewall-state.json which SYSTEM reads) is
           protected: administrators, SYSTEM and ArciAdmin read only.
         - The PostgreSQL data folder is never touched (its installer sets its own rights).
@@ -2214,6 +2284,11 @@ function Get-ArciAclPlan {
         # Caddy's data folder holds the private key of the internal CA: Caddy and administrators only.
         (New-Entry ($ProgramDataDir + $p + 'caddy') 'Directory' $true ($owners + @(
                     (New-ArciAce -Sid $web -Who 'NT SERVICE\ArciWeb' -Rights $modify)))),
+        # The organisation's own certificate and its private key ([web], docs/KURULUM.md 8.1):
+        # read by Caddy only, written by administrators; inherited, so a renewed file copied in
+        # gets the same rights.
+        (New-Entry ($ProgramDataDir + $p + 'web-tls') 'Directory' $true ($owners + @(
+                    (New-ArciAce -Sid $web -Who 'NT SERVICE\ArciWeb' -Rights $read)))),
         # The installer's own state (firewall-state.json, which ApplySystem reads as SYSTEM).
         (New-Entry ($ProgramDataDir + $p + 'install') 'Directory' $true ($owners + @(
                     (New-ArciAce -Sid $agent -Who 'NT SERVICE\ArciAdmin' -Rights $read)))),
@@ -3691,21 +3766,41 @@ function Test-ArciHttpsHealth {
         GET https://<HostName>:<Port><Path> through Caddy and accept the server certificate only if
         its chain ends at Caddy's own root certificate (pinned by thumbprint) - no blanket
         "trust any certificate". Returns the HTTP status code and body.
+    .PARAMETER CertificateSha256
+        Instead of -RootCertificatePath, for the organisation's own certificate ([web]): accept
+        only the server certificate whose SHA-256 (of its DER bytes, hex, any case) is this one,
+        the value arcilogger-core web-tls-check reports. The PKI's root need not be on the server.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(DefaultParameterSetName = 'Root')]
     param(
         [string]$HostName = 'localhost',
         [int]$Port = 443,
         [string]$Path = '/api/v1/health',
-        [Parameter(Mandatory = $true)][string]$RootCertificatePath,
+        [Parameter(Mandatory = $true, ParameterSetName = 'Root')][string]$RootCertificatePath,
+        [Parameter(Mandatory = $true, ParameterSetName = 'Pinned')][string]$CertificateSha256,
         [int]$TimeoutMilliseconds = 10000
     )
-    $root = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList $RootCertificatePath
-    $rootThumbprint = $root.Thumbprint
+    # Checked here, not with ValidatePattern: GetNewClosure below copies the parameter variables
+    # with their attributes, and the empty value of the other parameter set would fail them.
+    if ($PSCmdlet.ParameterSetName -eq 'Pinned' -and $CertificateSha256 -notmatch '^[0-9A-Fa-f]{64}$') {
+        throw ('-CertificateSha256 64 onaltılık rakam olmalı [must be 64 hex digits]: {0}' -f $CertificateSha256)
+    }
+    $rootThumbprint = $null
+    $root = $null
+    if ($PSCmdlet.ParameterSetName -eq 'Root') {
+        $root = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList $RootCertificatePath
+        $rootThumbprint = $root.Thumbprint
+    }
+    $pinned = $CertificateSha256.ToLowerInvariant()
     $callback = {
         param($requestSender, $certificate, $chain, $sslPolicyErrors)
         if ($null -eq $certificate) { return $false }
         $leaf = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList $certificate
+        if ($pinned) {
+            $sha = [System.Security.Cryptography.SHA256]::Create()
+            try { $digest = $sha.ComputeHash($leaf.RawData) } finally { $sha.Dispose() }
+            return (([System.BitConverter]::ToString($digest) -replace '-', '').ToLowerInvariant() -eq $pinned)
+        }
         $check = New-Object System.Security.Cryptography.X509Certificates.X509Chain
         $check.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
         $check.ChainPolicy.VerificationFlags = [System.Security.Cryptography.X509Certificates.X509VerificationFlags]::AllowUnknownCertificateAuthority
@@ -4178,7 +4273,7 @@ Export-ModuleMember -Function @(
     'Get-ArciServiceSid', 'New-ArciRandomPassword', 'Rename-ArciFolder', 'Set-ArciPostgresDataAcl', 'New-ArciPrivateFile', 'Test-ArciNewerVersion',
     'ConvertTo-ArciScramVerifier', 'Get-ArciFileSha256', 'Write-ArciUtf8File', 'Set-ArciExampleTsaProvider', 'ConvertTo-ArciSelfTestResult', 'Read-ArciSha256Sums',
     'Test-ArciBundle', 'Resolve-ArciComponentSource', 'Expand-ArciTemplate', 'ConvertTo-ArciArgumentString', 'Invoke-ArciProcess',
-    'Invoke-ArciExe', 'Get-ArciConfiguredDataDir', 'Read-ArciDataRootRecord', 'Resolve-ArciDataRoot', 'Read-ArciTomlFile', 'Get-ArciConfigValue', 'Get-ArciApiEndpoint', 'Test-ArciProxyTrust', 'Get-ArciSourceAddresses', 'Get-ArciSourceTables',
+    'Invoke-ArciExe', 'Get-ArciConfiguredDataDir', 'Read-ArciDataRootRecord', 'Resolve-ArciDataRoot', 'Read-ArciTomlFile', 'Get-ArciConfigValue', 'Get-ArciApiEndpoint', 'Get-ArciWebTls', 'Get-ArciPemCertificateSha256', 'Test-ArciProxyTrust', 'Get-ArciSourceAddresses', 'Get-ArciSourceTables',
     'ConvertTo-ArciTomlString', 'Get-ArciTomlString', 'Set-ArciTomlString', 'Get-ArciSiteNameProblem', 'Get-ArciTimeServerProblem',
     'Get-ArciTimePeerList', 'Read-ArciAdminAddress',
     'ConvertTo-ArciNetwork', 'Test-ArciAddressSpec', 'Test-ArciAddressInNetwork',

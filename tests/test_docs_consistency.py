@@ -517,6 +517,25 @@ def test_documented_configuration_keys_exist() -> None:
     assert missing == [], f"documented but not in arcilogger_core.config: {missing}"
 
 
+@pytest.mark.parametrize("name", ["KURULUM.md", "INSTALL.md"])
+def test_install_guides_offer_the_organisations_own_certificate(name: str) -> None:
+    """Caddy's internal CA stays the default, and the guides document the supported way to use
+    the organisation's own certificate instead: its keys, its folder, the installer's check and
+    the renewal (replace the files, restart ArciWeb)."""
+    text = _doc(name)
+    for needle in (
+        "tls internal",
+        "`[web] tls_certificate_file`",
+        "`[web] tls_key_file`",
+        "C:\\ProgramData\\ARCILOGGER\\web-tls",
+        "web-tls-check",
+        "Restart-Service ArciWeb",
+        "## 8.1",
+    ):
+        assert needle in text, needle
+    assert _subcommand(core_parser(), "web-tls-check") is not None
+
+
 def test_documented_commands_exist() -> None:
     for name in (
         "cli:arcilogger-db settings",

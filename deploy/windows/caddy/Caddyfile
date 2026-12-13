@@ -1,7 +1,10 @@
 # ARCILOGGER web server (Windows service "ArciWeb", Caddy).
 #
-# - HTTPS only, certificates from Caddy's own internal CA ("tls internal"); the root certificate
-#   must be installed once on the admin PC (docs/KURULUM.md, "Kök sertifika").
+# - HTTPS only. By default the certificates come from Caddy's own internal CA ("tls internal");
+#   its root certificate is installed once on the admin PC (docs/KURULUM.md, "Kök sertifika").
+#   With [web] tls_certificate_file / tls_key_file in arcilogger.toml the installer sets
+#   ARCILOGGER_TLS=files and Caddy serves that certificate (the organisation's own PKI) instead
+#   (docs/KURULUM.md section 8.1). Both ways allow TLS 1.2 and 1.3 only.
 # - Serves the pre-built web interface (single-page app: unknown paths fall back to index.html).
 # - Proxies /api/* to the ARCILOGGER API at ARCILOGGER_API_UPSTREAM, which the installer sets to
 #   [api] host:port of arcilogger.toml (default 127.0.0.1:8000; the API never listens on the network).
@@ -16,6 +19,9 @@
 	persist_config off
 	# The server's trust store is not changed; the root certificate is installed on the admin PC.
 	skip_install_trust
+	# Never a public CA (ACME): every certificate Caddy issues itself comes from its internal CA,
+	# also for a name the organisation's own certificate lacks ([web], ARCILOGGER_TLS=files).
+	local_certs
 	# Only port 443: no plain-HTTP listener on port 80 (the firewall allows 443 only).
 	auto_https disable_redirects
 	log {
@@ -27,10 +33,26 @@
 	}
 }
 
-{$ARCILOGGER_SITE_ADDRESSES:https://localhost} {
+# The two ways to get the certificate; the site imports one of them by ARCILOGGER_TLS
+# ("internal", the default, or "files"). Another value stops Caddy ("File to import not found").
+(arcilogger_tls_internal) {
 	tls internal {
 		protocols tls1.2 tls1.3
 	}
+}
+
+# PEM files: the certificate (leaf first, then the intermediates) and its unencrypted key, in
+# C:\ProgramData\ARCILOGGER\web-tls (only administrators, SYSTEM and ArciWeb can read it). A
+# renewed certificate written over the same files takes effect at the next start of ArciWeb.
+# A name the certificate lacks (an IP address, say) is still answered from the internal CA.
+(arcilogger_tls_files) {
+	tls "{$ARCILOGGER_TLS_CERT_FILE}" "{$ARCILOGGER_TLS_KEY_FILE}" {
+		protocols tls1.2 tls1.3
+	}
+}
+
+{$ARCILOGGER_SITE_ADDRESSES:https://localhost} {
+	import arcilogger_tls_{$ARCILOGGER_TLS:internal}
 
 	log {
 		output file "{$ARCILOGGER_LOG_DIR:./logs}/caddy-access.log" {

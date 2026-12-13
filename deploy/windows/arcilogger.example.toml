@@ -151,6 +151,21 @@ port = 8000
 secure_cookies = true
 forwarded_allow_ips = "127.0.0.1"
 
+# --- Web interface certificate ([web]; docs/KURULUM.md 8.1) ------------------------------------
+# Default (no [web] keys): Caddy issues the HTTPS certificates from its own internal CA ("tls
+# internal"); its root certificate is installed once on every PC that opens the web interface
+# (docs/KURULUM.md section 8). An organisation with its own PKI can let Caddy serve its own
+# certificate instead: two PEM files, the certificate (first the server certificate, then its
+# intermediates) and its private key without a password, both in
+# C:\ProgramData\ARCILOGGER\web-tls (only administrators, SYSTEM and ArciWeb can read it).
+# Remove the "#" of the three lines below and run the installer again: it checks the pair
+# (arcilogger-core web-tls-check: the key matches, valid now, the server's address and name in
+# the certificate) and gives it to Caddy. Renewal: copy the new certificate and key over the
+# same two files, then Restart-Service ArciWeb. The browser never changes these keys.
+#[web]
+#tls_certificate_file = 'C:\ProgramData\ARCILOGGER\web-tls\arcilogger.crt.pem'
+#tls_key_file = 'C:\ProgramData\ARCILOGGER\web-tls\arcilogger.key.pem'
+
 [ingest]
 batch_rows = 5000              # spec 7.2: COPY every 5,000 rows or 500 ms
 batch_seconds = 0.5

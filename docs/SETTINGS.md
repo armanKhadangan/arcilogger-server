@@ -36,8 +36,8 @@ endpoints the pages use are in section 10.
 | **First-run wizard** (`/settings/setup`) | changes no value itself: it shows the steps after the installation in order and opens one of the pages above in each step (below) | — |
 
 No page changes `data_dir`, `secrets_dir`, `[database]`, `[api]`, `[ingest]`, `[worker]`,
-`[seal]`, the database password or the usage pseudonym key. They belong to the installer and the
-administrator.
+`[seal]`, `[web]` (the web interface's own certificate, [INSTALL.md](INSTALL.md) section 8.1), the
+database password or the usage pseudonym key. They belong to the installer and the administrator.
 
 **ARP times** (Application settings, 5651 lookup and lease timeline): "Ignore ARP after a release"
 (`arp.ignore_after_release_seconds`, 300 seconds) cannot be longer than the "ARP log interval"

@@ -1283,10 +1283,15 @@ def _caddy_port_taken(errors: list[str], port: int) -> bool:
 
 
 def _start_caddy(
-    tmp_path: Path, web: Path, upstream: str
+    tmp_path: Path,
+    web: Path,
+    upstream: str,
+    extra: dict[str, str] | None = None,
+    root: Path | None = None,
 ) -> tuple[subprocess.Popen[bytes], int, ssl.SSLContext]:
     """The real Caddyfile on a free port, serving ``web`` and proxying the API to ``upstream``;
-    returns it, the port and a TLS context that trusts its local CA once it answers.
+    returns it, the port and a TLS context that trusts its local CA once it answers (``root``:
+    trusts that root certificate instead, for an own certificate given in ``extra``).
 
     The port is free when it is picked, but only Caddy binds it, later and in its own process, so
     another process can take it in between. Only when Caddy's log says so is another port tried.
@@ -1295,7 +1300,7 @@ def _start_caddy(
     for _ in range(_CADDY_PORT_TRIES):
         port = _free_port()
         try:
-            process, context = _run_caddy(tmp_path, port, web, upstream)
+            process, context = _run_caddy(tmp_path, port, web, upstream, extra, root)
         except _CaddyPortTakenError as taken:
             failures.append(str(taken))
             continue
@@ -1304,10 +1309,15 @@ def _start_caddy(
 
 
 def _run_caddy(
-    tmp_path: Path, port: int, web: Path, upstream: str
+    tmp_path: Path,
+    port: int,
+    web: Path,
+    upstream: str,
+    extra: dict[str, str] | None = None,
+    trusted_root: Path | None = None,
 ) -> tuple[subprocess.Popen[bytes], ssl.SSLContext]:
-    """The real Caddyfile on ``port``; returns it and a TLS context that trusts its local CA once
-    it answers, or raises :class:`_CaddyPortTakenError`."""
+    """The real Caddyfile on ``port``; returns it and a TLS context that trusts its local CA (or
+    ``trusted_root``) once it answers, or raises :class:`_CaddyPortTakenError`."""
     assert CADDY is not None
     env = _caddy_env(
         tmp_path,
@@ -1315,6 +1325,7 @@ def _run_caddy(
             "ARCILOGGER_SITE_ADDRESSES": f"https://localhost:{port}",
             "ARCILOGGER_WEB_ROOT": web.as_posix(),
             "ARCILOGGER_API_UPSTREAM": upstream,
+            **(extra or {}),
         },
     )
     log = tmp_path / "logs" / "caddy.log"
@@ -1325,7 +1336,9 @@ def _run_caddy(
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
     )
-    root = tmp_path / "data" / "caddy" / "pki" / "authorities" / "local" / "root.crt"
+    root = (
+        trusted_root or tmp_path / "data" / "caddy" / "pki" / "authorities" / "local" / "root.crt"
+    )
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         if root.is_file():
@@ -2827,6 +2840,368 @@ def test_https_health_check_speaks_tls12_and_pins_the_root(engine: str, tmp_path
     assert protocols == ["TLSv1.2"], "one request, over TLS 1.2"
 
 
+# --- the organisation's own HTTPS certificate ([web], Caddy) ------------------------------------
+
+
+def _snippet(text: str, name: str) -> str:
+    """The body of the Caddyfile snippet ``(name) { … }`` (it ends at a ``}`` in column 0)."""
+    found = re.search(rf"(?ms)^\({re.escape(name)}\) \{{\n(.*?)^\}}$", text)
+    assert found is not None, name
+    return found.group(1)
+
+
+def test_caddyfile_takes_an_own_certificate_from_the_environment() -> None:
+    """One Caddyfile, installed unchanged: Caddy's internal CA by default, the certificate and
+    key of [web] when ArciWeb.xml sets ARCILOGGER_TLS=files (Install-Arcilogger.ps1)."""
+    text = CADDYFILE.read_text(encoding="utf-8")
+    internal = _snippet(text, "arcilogger_tls_internal")
+    files = _snippet(text, "arcilogger_tls_files")
+    assert re.search(r"(?m)^\s*tls internal \{$", internal)
+    assert re.search(
+        r'(?m)^\s*tls "\{\$ARCILOGGER_TLS_CERT_FILE\}" "\{\$ARCILOGGER_TLS_KEY_FILE\}" \{$', files
+    ), "quoted: a path may contain spaces"
+    for body in (internal, files):
+        assert re.search(r"(?m)^\s*protocols tls1\.2 tls1\.3$", body), "TLS 1.2+ either way"
+    site = text[text.index("{$ARCILOGGER_SITE_ADDRESSES") :]
+    assert re.findall(r"(?m)^\s*import .*$", site) == [
+        "\timport arcilogger_tls_{$ARCILOGGER_TLS:internal}"
+    ]
+    assert not re.search(r"(?m)^\s*tls\b", site), "the site's only tls directive is the import"
+    template = (SERVICES / "ArciWeb.xml").read_text(encoding="utf-8")
+    for name, key in (
+        ("ARCILOGGER_TLS", "TLS_MODE"),
+        ("ARCILOGGER_TLS_CERT_FILE", "TLS_CERT_FILE"),
+        ("ARCILOGGER_TLS_KEY_FILE", "TLS_KEY_FILE"),
+    ):
+        assert f'<env name="{name}" value="{{{{{key}}}}}"/>' in template, name
+
+
+@needs_caddy
+def test_caddyfile_adapts_to_an_own_certificate(tmp_path: Path) -> None:
+    assert CADDY is not None
+    folder = "C:/ProgramData/ARCILOGGER/web-tls"
+    files = {
+        "ARCILOGGER_TLS": "files",
+        "ARCILOGGER_TLS_CERT_FILE": f"{folder}/arcilogger 2027.crt.pem",  # a space in the name
+        "ARCILOGGER_TLS_KEY_FILE": f"{folder}/arcilogger 2027.key.pem",
+        "ARCILOGGER_SITE_ADDRESSES": (
+            "https://172.20.10.37, https://arcilogger.ornek.example, https://localhost"
+        ),
+    }
+    command = [CADDY, "adapt", "--config", str(CADDYFILE), "--adapter", "caddyfile"]
+    result = subprocess.run(
+        command, capture_output=True, text=True, check=False, env=_caddy_env(tmp_path, files)
+    )
+    assert result.returncode == 0, result.stderr
+    config = json.loads(result.stdout)
+    tls = config["apps"]["tls"]
+    assert tls["certificates"]["load_files"] == [
+        {
+            "certificate": files["ARCILOGGER_TLS_CERT_FILE"],
+            "key": files["ARCILOGGER_TLS_KEY_FILE"],
+            "tags": ["cert0"],
+        }
+    ]
+    # A name the certificate lacks (an IP address, a second host name) is answered from the
+    # internal CA, never from a public ACME CA: local_certs makes the catch-all policy internal.
+    # Without it Caddy asked Let's Encrypt for such a name at start-up (seen with 2.11.7).
+    policies = tls["automation"]["policies"]
+    assert all(issuer["module"] == "internal" for p in policies for issuer in p["issuers"])
+    assert any("subjects" not in p for p in policies), "a catch-all policy"
+    (server,) = config["apps"]["http"]["servers"].values()
+    assert server["listen"] == [":443"], "no port 80"
+    policy = server["tls_connection_policies"][0]
+    assert policy["certificate_selection"] == {"any_tag": ["cert0"]}
+    assert (policy["protocol_min"], policy["protocol_max"]) == ("tls1.2", "tls1.3")
+    # A mistyped mode stops Caddy instead of falling back to some certificate silently.
+    wrong = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=_caddy_env(tmp_path, {**files, "ARCILOGGER_TLS": "file"}),
+    )
+    assert wrong.returncode != 0
+    assert "arcilogger_tls_file" in wrong.stderr
+
+
+@needs_caddy
+def test_caddy_serves_the_own_certificate(tmp_path: Path, api_stub: int) -> None:
+    """The real Caddy with a certificate and key made here: it presents exactly that leaf."""
+    pki = _write_test_pki(tmp_path / "pki")
+    leaf = x509.load_pem_x509_certificates(pki["chain"].read_bytes())[0]
+    web = tmp_path / "web"
+    web.mkdir()
+    (web / "index.html").write_text("<!doctype html><title>ARCILOGGER</title>", encoding="utf-8")
+    files = {
+        "ARCILOGGER_TLS": "files",
+        "ARCILOGGER_TLS_CERT_FILE": pki["chain"].as_posix(),
+        "ARCILOGGER_TLS_KEY_FILE": pki["key"].as_posix(),
+    }
+    process, port, context = _start_caddy(
+        tmp_path, web, f"127.0.0.1:{api_stub}", files, pki["root"]
+    )
+    try:
+        with (
+            socket.create_connection(("127.0.0.1", port), timeout=10) as raw,
+            context.wrap_socket(raw, server_hostname="localhost") as connection,
+        ):
+            assert connection.getpeercert(binary_form=True) == leaf.public_bytes(
+                serialization.Encoding.DER
+            )
+            assert connection.version() in ("TLSv1.2", "TLSv1.3")
+        with urllib.request.urlopen(
+            f"https://localhost:{port}/api/v1/health", context=context, timeout=10
+        ) as response:
+            assert response.status == 200
+            assert json.loads(response.read()) == {"status": "ok", "path": "/api/v1/health"}
+            assert response.headers["Strict-Transport-Security"].startswith("max-age=")
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+_WEB_TLS_SCRIPT = r"""
+param([string]$ModulePath, [string]$InputPath, [string]$OutputPath)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version 2.0
+Import-Module $ModulePath -Force
+$in = [System.IO.File]::ReadAllText($InputPath) | ConvertFrom-Json
+$out = New-Object System.Collections.Generic.List[object]
+foreach ($case in $in.cases) {
+    $tls = Get-ArciWebTls -Config $case.config -ProgramDataDir $in.programdata
+    $out.Add([ordered]@{
+            mode = $tls.Mode; certificate = $tls.CertificateFile; key = $tls.KeyFile
+            problem = $tls.Problem
+        })
+}
+$json = ConvertTo-Json -InputObject $out.ToArray() -Depth 4
+$utf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false
+[System.IO.File]::WriteAllText($OutputPath, $json, $utf8)
+"""
+
+
+def test_web_tls_settings_for_caddy(engine: str, tmp_path: Path) -> None:
+    """Get-ArciWebTls: what ArciWeb.xml gets from [web], and why the installer refuses it."""
+    programdata = tmp_path / "programdata" / "ARCILOGGER"
+    folder = programdata / "web-tls"
+    certificate, key = folder / "arcilogger.crt.pem", folder / "arcilogger.key.pem"
+    outside = tmp_path / "elsewhere" / "arcilogger.key.pem"
+
+    def web(**keys: str) -> dict[str, Any]:
+        return {"web": keys}
+
+    cases: list[dict[str, Any] | None] = [
+        None,  # no configuration yet
+        {},
+        web(),
+        web(tls_certificate_file=str(certificate), tls_key_file=str(key)),
+        web(tls_certificate_file=str(certificate)),
+        web(tls_key_file=str(key)),
+        web(tls_certificate_file=str(certificate), tls_key_file=str(outside)),
+        web(tls_certificate_file="web-tls/arcilogger.crt.pem", tls_key_file=str(key)),
+        web(tls_certificate_file=str(folder / 'a"b.pem'), tls_key_file=str(key)),
+    ]
+    source = tmp_path / "web-tls-cases.json"
+    source.write_text(
+        json.dumps({"programdata": str(programdata), "cases": [{"config": c} for c in cases]}),
+        encoding="utf-8",
+    )
+    out = tmp_path / "web-tls.json"
+    script = write_script(tmp_path / "web-tls.ps1", _WEB_TLS_SCRIPT)
+    result = run_powershell(
+        engine,
+        script,
+        "-ModulePath",
+        str(MODULE),
+        "-InputPath",
+        str(source),
+        "-OutputPath",
+        str(out),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    found = read_json(out)
+    internal = {"mode": "internal", "certificate": "", "key": "", "problem": None}
+    assert found[:3] == [internal] * 3
+    assert found[3] == {
+        "mode": "files",
+        "certificate": certificate.as_posix(),
+        "key": key.as_posix(),
+        "problem": None,
+    }, "forward slashes: Go reads them on Windows without escaping questions"
+    for alone in found[4:6]:
+        assert alone["mode"] == "files"
+        assert "tls_certificate_file" in alone["problem"]
+        assert "tls_key_file" in alone["problem"]
+    assert "web-tls" in found[6]["problem"]
+    assert found[6]["problem"].startswith("[web] ")
+    assert found[7]["problem"] is not None, "a relative path"
+    assert found[8]["problem"] is not None, "a quote would end the Caddyfile's token"
+
+
+_HTTPS_PIN_SCRIPT = r"""
+param(
+    [string]$ModulePath, [int]$Port, [string]$Sha256, [string]$OtherSha256, [string]$ChainPath,
+    [string]$OutputPath
+)
+$ErrorActionPreference = 'Stop'
+Import-Module $ModulePath -Force
+$out = [ordered]@{}
+$out['from_file'] = Get-ArciPemCertificateSha256 -Path $ChainPath
+$health = Test-ArciHttpsHealth -HostName 'localhost' -Port $Port -CertificateSha256 $Sha256 `
+    -TimeoutMilliseconds 20000
+$out['status'] = $health.Status
+try {
+    [void](Test-ArciHttpsHealth -HostName 'localhost' -Port $Port -CertificateSha256 $OtherSha256 `
+            -TimeoutMilliseconds 20000)
+    $out['other'] = 'accepted'
+}
+catch { $out['other'] = 'refused: ' + $_.Exception.Message }
+$utf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false
+[System.IO.File]::WriteAllText($OutputPath, ($out | ConvertTo-Json), $utf8)
+"""
+
+
+def test_https_health_check_pins_the_own_certificate(engine: str, tmp_path: Path) -> None:
+    """With an own certificate the installer's check accepts exactly the configured leaf (its
+    SHA-256 from arcilogger-core web-tls-check): the PKI's root need not be on the server."""
+    pki = _write_test_pki(tmp_path / "pki")
+    leaf = x509.load_pem_x509_certificates(pki["chain"].read_bytes())[0]
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(pki["chain"], pki["key"])
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            body = b'{"status": "ok"}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        out = tmp_path / "https-pin.json"
+        script = write_script(tmp_path / "https-pin.ps1", _HTTPS_PIN_SCRIPT)
+        result = run_powershell(
+            engine,
+            script,
+            "-ModulePath",
+            str(MODULE),
+            "-Port",
+            str(server.server_address[1]),
+            # Upper case as Windows shows fingerprints: compared without regard to case.
+            "-Sha256",
+            leaf.fingerprint(hashes.SHA256()).hex().upper(),
+            "-OtherSha256",
+            "ab" * 32,
+            "-ChainPath",
+            str(pki["chain"]),
+            "-OutputPath",
+            str(out),
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert result.returncode == 0, result.stdout + result.stderr
+    report = read_json(out)
+    assert report["status"] == 200, report
+    assert report["other"].startswith("refused"), report["other"]
+    # What the installer pins: the first certificate of [web] tls_certificate_file.
+    assert report["from_file"] == leaf.fingerprint(hashes.SHA256()).hex()
+
+
+def test_installer_checks_and_applies_the_own_certificate() -> None:
+    """Install-Arcilogger.ps1: the preflight refuses an unusable [web] before any change; core's
+    check (the new program's) refuses a pair Caddy cannot serve before ArciWeb.xml is written;
+    a repair (the same version again, the documented way to switch) writes the service
+    definitions too; the health check pins the leaf; the folder exists on every installation."""
+    script = INSTALL_SCRIPT.read_text(encoding="utf-8-sig")
+
+    def function(name: str) -> str:
+        found = re.search(rf"(?ms)^function {name}\b.*?^\}}$", script)
+        assert found is not None, name
+        return found.group(0)
+
+    directories = function("Get-DataDirectories")
+    assert "'web-tls'" in directories
+    preflight = function("Invoke-WebTlsPreflight")
+    assert "Get-ArciWebTls" in preflight
+    assert "Add-Check 'web-tls'" in preflight
+    assert "Invoke-WebTlsPreflight" in function("Invoke-Preflight")
+    check = function("Invoke-WebTlsCheck")
+    assert "'web-tls-check'" in check
+    assert "'--host'" in check
+    assert "'--json'" in check
+    assert "throw" in check
+    program_files = function("Install-ProgramFiles")
+    assert program_files.index("'web.tls'") < program_files.index("Install-ServiceDefinitions")
+    install = function("Invoke-Install")
+    repair = install[install.index("# Repair:") :]
+    assert repair.index("'web.tls'") < repair.index("Install-ServiceDefinitions")
+    assert repair.index("Install-ServiceDefinitions") < repair.index("Invoke-CommonTail")
+    values = function("Get-TemplateValues")
+    assert "Get-WebTlsSettings" in values
+    health = function("Invoke-HealthCheck")
+    assert "Get-ArciPemCertificateSha256" in health
+    assert "CertificateSha256 = $pin" in health
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="a symbolic link to the test interpreter acts as the venv python",
+)
+@pytest.mark.parametrize("inside", [True, False])
+def test_dry_run_upgrade_gives_caddy_the_own_certificate(
+    engine: str, tmp_path: Path, inside: bool
+) -> None:
+    """[web] reaches ArciWeb.xml (TLS_MODE files, forward slashes); a key outside web-tls stops
+    the run in the preflight, before anything changes."""
+    bundle = make_fake_bundle(tmp_path, version="9.9.10")
+    program = write_version(tmp_path / "program" / "ARCILOGGER", "9.9.9", "1" * 64)
+    (program / "venv" / "Scripts").mkdir(parents=True)
+    (program / "venv" / "Scripts" / "python.exe").symlink_to(sys.executable)
+    programdata = tmp_path / "programdata" / "ARCILOGGER"
+    folder = programdata / "web-tls" if inside else tmp_path / "elsewhere"
+    folder.mkdir(parents=True)
+    certificate, key = folder / "arcilogger.crt.pem", folder / "arcilogger.key.pem"
+    certificate.write_bytes(b"")
+    key.write_bytes(b"")
+    data_root = (tmp_path / "data" / "ARCILOGGER").as_posix()
+    (programdata / "arcilogger.toml").write_text(
+        f'data_dir = "{data_root}"\n'
+        '[[sources]]\nname = "fw"\ntype = "fortigate"\naddress = "172.31.255.1"\n'
+        f"[web]\ntls_certificate_file = '{certificate.as_posix()}'\n"
+        f"tls_key_file = '{key.as_posix()}'\n",
+        encoding="utf-8",
+    )
+    result, plan = dry_run(engine, tmp_path, bundle, "-Upgrade", incomplete=not inside)
+    items = {item["id"]: item for item in plan["items"]}
+    if not inside:
+        assert items["preflight.web-tls"]["status"] == "fail"
+        assert "web-tls" in items["preflight.web-tls"]["text"]
+        assert result.returncode == 2
+        return
+    assert_dry_run_exit(result, plan)
+    assert items["preflight.web-tls"]["status"] == "ok"
+    detail = items["winsw.install"]["detail"]
+    assert detail["TLS_MODE"] == "files"
+    assert detail["TLS_CERT_FILE"] == certificate.as_posix()
+    assert detail["TLS_KEY_FILE"] == key.as_posix()
+    _before(_ids(plan), "web.tls", "winsw.install")
+
+
 # --- NTFS rights plan ----------------------------------------------------------------------------
 
 
@@ -3029,6 +3404,25 @@ def test_acl_plan_least_privilege(engine: str, tmp_path: Path) -> None:
         ace["Inherit"] for ace in entries["data"]["Aces"] if ace["Sid"] == collector
     }
     assert data_root_scopes == {False}, "services may only list the data root itself"
+
+
+def test_acl_plan_lets_only_caddy_read_the_own_certificate_folder(
+    engine: str, tmp_path: Path
+) -> None:
+    """web-tls holds the private key of the web interface's own certificate ([web]): protected,
+    administrators and SYSTEM full control, ArciWeb read; inherited, so a renewed file copied in
+    gets the same rights."""
+    entries = _entries_by_leaf(_acl_plan(engine, tmp_path))
+    entry = entries["web-tls"]
+    assert re.split(r"[\\/]", entry["Path"])[-2:] == ["programdata", "web-tls"]
+    assert entry["Kind"] == "Directory"
+    assert entry["Protect"] is True
+    assert {ace["Sid"]: ace["Rights"] for ace in entry["Aces"]} == {
+        WELL_KNOWN["system"]: "FullControl",
+        WELL_KNOWN["admins"]: "FullControl",
+        service_sid("ArciWeb"): "ReadAndExecute",
+    }
+    assert all(ace["Inherit"] for ace in entry["Aces"])
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="NTFS rights are Windows-only")
@@ -6939,6 +7333,9 @@ function Install-ProgramFiles {
         -Fingerprint $script:BundleInfo.Fingerprint -Partial:$partial
     if ($partial) { throw 'simulated: caddy adapt failed' }
 }
+# A repair writes the service definitions again ([api] and [web] reach ArciWeb.xml that way);
+# the fake programs bring their own.
+function Install-ServiceDefinitions { $sim.calls.Add('service-definitions') }
 function Stop-Installer {
     param([int]$Code, [string]$Message)
     $sim.exit = $Code
@@ -7650,6 +8047,9 @@ def test_repair_failure_brings_the_services_back(engine: str, tmp_path: Path) ->
     assert _running(report) == ALL_SERVICES
     assert report["registered_from"] == ["1.0.0"], "registered again after the failed attempt"
     assert report["state"]["last_failure"]["operation"] == "repair"
+    # The repair wrote the service definitions again, after the old registrations went.
+    calls = report["calls"]
+    assert calls.index("service-definitions") > calls.index("exe sc.exe delete ArciWeb")
 
 
 def test_rollback_that_cannot_swap_keeps_the_current_version(engine: str, tmp_path: Path) -> None:
