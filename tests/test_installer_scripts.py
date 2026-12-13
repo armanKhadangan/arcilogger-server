@@ -1143,10 +1143,54 @@ def test_caddyfile_adapts_to_https_only(tmp_path: Path) -> None:
 
 
 def _free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port: int = sock.getsockname()[1]
-        return port
+    """A port that is free for TCP and for UDP: Caddy binds both (HTTP/3 listens on UDP).
+
+    The system hands out TCP ports one after another, and Windows reserves UDP ranges (``netsh
+    int ipv4 show excludedportrange protocol=udp``) that they can run into: every port picked there
+    is refused for UDP (WSAEACCES), five in a row in CI run 49159778237."""
+    for _ in range(_FREE_PORT_TRIES):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port: int = sock.getsockname()[1]
+        if _udp_port_free(port):
+            return port
+    raise AssertionError(f"no port free for TCP and UDP in {_FREE_PORT_TRIES} tries")
+
+
+def _udp_port_free(port: int) -> bool:
+    """Whether ``port`` can be bound for UDP on every address, as Caddy binds it."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            sock.bind(("", port))
+        except OSError:
+            return False
+    return True
+
+
+#: Ports the system hands out before :func:`_free_port` gives up; a reserved UDP range on Windows
+#: holds up to a few hundred of them, and a try only binds two sockets.
+_FREE_PORT_TRIES = 2000
+
+
+def test_a_free_port_for_caddy_is_free_for_udp_as_well(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Caddy's HTTP/3 binds the port for UDP too: a port the system gives out for TCP is skipped
+    while its UDP side is refused (a reserved UDP range on Windows, CI run 49159778237)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as held:
+        held.bind(("", 0))
+        port = held.getsockname()[1]
+        assert not _udp_port_free(port)
+    assert _udp_port_free(port)
+
+    asked: list[int] = []
+
+    def refused_three_times(candidate: int) -> bool:
+        asked.append(candidate)
+        return len(asked) > 3
+
+    monkeypatch.setattr(sys.modules[__name__], "_udp_port_free", refused_three_times)
+    port = _free_port()
+    assert len(asked) == 4
+    assert port == asked[-1]
 
 
 #: How Caddy's log says that the port it was given could not be bound (``listen tcp :<port>:
