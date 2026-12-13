@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+- **The web interface uses i18next 26.3.4 and the API opentelemetry-api 1.46.1**: fixes
+  GHSA-6jcc-5g8w-32mx (i18next's `deepExtend` could corrupt shared built-in objects, a denial of
+  service) and GHSA-mf5v-w3w3-f6cg (quadratic-time `traceparent` parsing, a denial of service),
+  both rated Medium by the vulnerability scan of the 0.5.2 build. i18next 26 removes options the
+  web interface does not use (`initImmediate`, the legacy `interpolation.format`).
+
 ## [0.5.2] — 2026-12-13
 
 Release version 0.5.2 (`v0.5.2`): fixes after 0.5.1, among them the live stream's close audit on a
