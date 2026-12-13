@@ -3173,8 +3173,9 @@ def test_dry_run_upgrade_gives_caddy_the_own_certificate(
     (program / "venv" / "Scripts").mkdir(parents=True)
     (program / "venv" / "Scripts" / "python.exe").symlink_to(sys.executable)
     programdata = tmp_path / "programdata" / "ARCILOGGER"
+    programdata.mkdir(parents=True)
     folder = programdata / "web-tls" if inside else tmp_path / "elsewhere"
-    folder.mkdir(parents=True)
+    folder.mkdir()
     certificate, key = folder / "arcilogger.crt.pem", folder / "arcilogger.key.pem"
     certificate.write_bytes(b"")
     key.write_bytes(b"")
