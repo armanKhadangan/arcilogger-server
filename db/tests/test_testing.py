@@ -14,7 +14,7 @@ from typing import Any
 import psycopg
 import pytest
 from sqlalchemy import Engine, text
-from sqlalchemy.exc import OperationalError, ProgrammingError
+from sqlalchemy.exc import DBAPIError, OperationalError
 
 from arcilogger_db import testing
 from arcilogger_db.testing import TestDatabaseError, TestServer
@@ -53,17 +53,19 @@ class BusyTemplateAdmin:
         yield self
 
     def scalars(self, statement: Any, parameters: Any = None) -> Rows:
-        self.statements.append("sessions")
+        self.statements.append(f"sessions {parameters['name']}")
         return Rows([AUTOVACUUM, OWN])
 
     def execute(self, statement: Any, parameters: Any = None) -> None:
         sql = str(statement)
         if "pg_terminate_backend" in sql:
-            # one session, or every session in the database (refused at the first it may not end)
+            # one session (_terminate), or every session in one statement, as wave-6's _terminate
+            # sent it: PostgreSQL aborts that at the first session it may not end
             for pid in [parameters["pid"]] if "pid" in parameters else [AUTOVACUUM, OWN]:
                 self.statements.append(f"terminate {pid}")
                 if pid == AUTOVACUUM:
-                    raise ProgrammingError(sql, parameters, self.refusal)
+                    # wrapped by its class, as SQLAlchemy wraps what psycopg raises
+                    raise DBAPIError.instance(sql, parameters, self.refusal, psycopg.Error)
             return
         self.statements.append("create")
         if self.busy:
@@ -131,21 +133,32 @@ def test_names_are_unique_and_recognisable() -> None:
 def test_a_session_the_test_role_may_not_end_is_left_in_the_template(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The helper ends a template's sessions: when ``create_template`` has migrated it, and
-    between the attempts of a copy that finds it busy. A session the test role may not end, such
-    as an autovacuum worker in the template just migrated, no longer fails the session's
-    template or a test's copy (#361): it is left, every other session is still ended, and a copy
-    waits for it like any busy template. Only that refusal is tolerated; the copy's attempts and
-    back-off are unchanged, and a template still busy at the last attempt still fails."""
-    slept: list[float] = []
-    monkeypatch.setattr(time, "sleep", slept.append)
+    """``create_template`` ends the sessions in a template it has migrated. A session the test
+    role may not end, such as an autovacuum worker, no longer fails the session's template
+    (#361): it is left, and every other session is still ended. Only that refusal is tolerated."""
     server = TestServer("postgresql://arci_test:arci_test@127.0.0.1:1/postgres")
-    ending = ["sessions", f"terminate {AUTOVACUUM}", f"terminate {OWN}"]
     admin = BusyTemplateAdmin(busy=0)
     monkeypatch.setattr(server, "_admin", admin)
     server._terminate("arci_tpl_ornek")  # the last step of create_template
+    ending = ["sessions arci_tpl_ornek", f"terminate {AUTOVACUUM}", f"terminate {OWN}"]
     assert admin.statements == ending
 
+    timeout = psycopg.errors.QueryCanceled("canceling statement due to statement timeout")
+    monkeypatch.setattr(server, "_admin", BusyTemplateAdmin(busy=0, refusal=timeout))
+    with pytest.raises(OperationalError, match="statement timeout"):
+        server._terminate("arci_tpl_ornek")
+
+
+def test_a_busy_template_is_copied_once_its_sessions_are_ended(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``CREATE DATABASE … TEMPLATE`` fails while another session is in the template; the copy
+    ends the template's sessions and tries again, with a growing pause. A session it may not end
+    is waited for like any other (#361); a template still busy at the last attempt fails."""
+    slept: list[float] = []
+    monkeypatch.setattr(time, "sleep", slept.append)
+    server = TestServer("postgresql://arci_test:arci_test@127.0.0.1:1/postgres")
+    ending = ["sessions arci_tpl_ornek", f"terminate {AUTOVACUUM}", f"terminate {OWN}"]
     admin = BusyTemplateAdmin(busy=2)
     monkeypatch.setattr(server, "_admin", admin)
     server.create_database("arci_t_ornek", template="arci_tpl_ornek")
@@ -159,11 +172,6 @@ def test_a_session_the_test_role_may_not_end_is_left_in_the_template(
         server.create_database("arci_t_ornek", template="arci_tpl_ornek")
     assert admin.statements == ["create", *ending] * 7 + ["create"]
     assert slept == pytest.approx([0.1 * attempt for attempt in range(1, 8)])
-
-    timeout = psycopg.errors.QueryCanceled("canceling statement due to statement timeout")
-    monkeypatch.setattr(server, "_admin", BusyTemplateAdmin(busy=0, refusal=timeout))
-    with pytest.raises(ProgrammingError, match="statement timeout"):
-        server._terminate("arci_tpl_ornek")
 
 
 def test_each_test_gets_its_own_database(db_engine: Engine, pg_template: str) -> None:

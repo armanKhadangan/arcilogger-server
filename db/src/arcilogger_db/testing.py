@@ -194,8 +194,9 @@ class TestServer:
     def _terminate(self, database: str) -> None:
         """End the sessions in ``database``, one at a time. A session the role may not end is
         left (#361), e.g. an autovacuum worker in a template just migrated: only a superuser may
-        end it, and the test role is not one. It ends by itself, and a copy of a template it is
-        still in waits for it like any busy template (:meth:`create_database`)."""
+        end it, and a test role need not be one (``arci_test`` of ``tools/dev/cloud-setup.sh`` is
+        not). It ends by itself, and a copy of a template it is still in waits for it like any
+        busy template (:meth:`create_database`)."""
         with self._admin.connect() as connection:
             sessions = connection.scalars(
                 text(
@@ -206,7 +207,15 @@ class TestServer:
             ).all()
             for pid in sessions:
                 try:
-                    connection.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": pid})
+                    # still in the database: a session that has ended since may have left its pid
+                    # to another
+                    connection.execute(
+                        text(
+                            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                            "WHERE pid = :pid AND datname = :name"
+                        ),
+                        {"pid": pid, "name": database},
+                    )
                 except DBAPIError as exc:
                     if not isinstance(exc.orig, psycopg.errors.InsufficientPrivilege):
                         raise
