@@ -6,14 +6,15 @@
 > tasarlanmıştır"); it does not claim legal compliance. Have the record keeping and the processing
 > of personal data reviewed by a lawyer.
 
-For this release (MVP): what to do, in order, from the first administrator to the first 5651
-lookup and the daily checks once the installer has finished. Most of the server's settings
+What to do, in order, from the first administrator to the first 5651 lookup and the daily checks
+once the installer has finished. Most of the server's settings
 (organisation name, time, Kamu SM, log sources, e-mail, replica, retention, backup) can also be
 changed on the **Ayarlar** (Settings) pages of the web interface: [SETTINGS.md](SETTINGS.md). The
 commands in this document are the console path, valid also while the browser administration is
 switched off (`-DisableBrowserAdministration`). Database backup and restore:
-[BACKUP.md](BACKUP.md). Day-to-day operations, the meaning of every alert and replacing the
-server will be collected in `ISLETIM.md` / `OPERATIONS.md` (M7).
+[BACKUP.md](BACKUP.md). Daily, weekly, monthly and yearly tasks, where to look for each alert,
+replacing the server and the move from Windows 11 to Windows Server:
+[OPERATIONS.md](OPERATIONS.md).
 
 ## 0. How to run the commands
 
@@ -459,7 +460,9 @@ Every day:
   `worker-status.json`.
 
 Every week: the `VerifyWeekly` result in Task Scheduler, the credit (`& $core credit`), free disk
-space. Every month: the `VerifyMonthly` (whole chain) result.
+space. Every month: the `VerifyMonthly` (whole chain) result. What to do every three months and
+every year (restore drill, holidays, maintenance period, certificate and credit):
+[OPERATIONS.md](OPERATIONS.md).
 
 ## 10. Backups
 

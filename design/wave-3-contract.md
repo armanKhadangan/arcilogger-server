@@ -3717,20 +3717,20 @@ TR:
 >   kişiye giden adım DHCP sunucusunun kira kayıtlarına dayanır:
 >   - **DHCP sunucusu MikroTik:** ana MikroTik yönlendiricinin kira kayıtları (`assigned` /
 >     `deassigned`) kullanılır; ana yönlendiricideki saatlik `ARP-LOG` betiği (isteğe bağlı,
->     sahada yazılır; [DEVICE-SETUP.md](DEVICE-SETUP.md) bölüm 3) statik IP'li cihazları ve kira
+>     sahada yazılır; [DEVICE-SETUP.md](../docs/DEVICE-SETUP.md) bölüm 3) statik IP'li cihazları ve kira
 >     kayıtları arasındaki boşlukları **orta güvenle** ekler.
 >   - **DHCP sunucusu FortiGate (yalnız-FortiGate ağlar):** FortiGate DHCP sunucusunun olay
 >     kayıtları (DHCP Ack / Release) kira zaman çizelgesine girer. Kayıt biçimi FortiOS
 >     belgelerinden ve tek bir topluluk örneğinden alınmıştır; ilk kurulumda sahada doğrulanır
->     ([DEVICE-SETUP.md](DEVICE-SETUP.md) bölüm 2.4) ve doğrulanana kadar raporlar bunu
+>     ([DEVICE-SETUP.md](../docs/DEVICE-SETUP.md) bölüm 2.4) ve doğrulanana kadar raporlar bunu
 >     belirtir. Yalnızca yapılandırmada FortiGate olarak tanımlı kaynakların kayıtları
 >     kullanılır. FortiGate'in DHCP verdiği her ağ, VLAN numarası olmasa da, Cihazlar ve Kişiler
 >     sayfasında tanımlanır: tanımlı bir ağda olmayan adreslerin zincirleri düşük güvenle
 >     gösterilir. Sonradan eklenen ya da değiştirilen bir ağ geçmiş kiralara ancak kiralar
->     yeniden oluşturulunca uygulanır ([ILK-ADIMLAR.md](ILK-ADIMLAR.md) bölüm 5). Statik IP'li cihazların kira kaydı yoktur: zincir iç IP adresinde biter; ağ
+>     yeniden oluşturulunca uygulanır ([ILK-ADIMLAR.md](../docs/ILK-ADIMLAR.md) bölüm 5). Statik IP'li cihazların kira kaydı yoktur: zincir iç IP adresinde biter; ağ
 >     geçidi FortiGate olan arayüzlerde, iki istemciyle sahada denetlendikten sonra, isteğe
 >     bağlı olarak FortiGate oturum kaydının srcmac alanı MAC adresini **kısmi kanıt** olarak,
->     düşük güvenle verir ([DEVICE-SETUP.md](DEVICE-SETUP.md) bölüm 2.5).
+>     düşük güvenle verir ([DEVICE-SETUP.md](../docs/DEVICE-SETUP.md) bölüm 2.5).
 >   - **İkisi birlikte:** iki DHCP sunucusu farklı ağlara hizmet ediyorsa ikisinin kayıtları da
 >     kullanılır.
 >   - **Başka bir DHCP sunucusu (ör. Windows):** bu sürüm onun kayıtlarını okumaz; kira kaydı
@@ -3743,7 +3743,7 @@ TR:
 >   adresi, arayüzleri, NAT türü ve port koruma. Genel adres
 >   FortiGate'in kendisindeyse (doğrudan) genel IP + port oturumu **kesin** belirler. Servis
 >   sağlayıcının yönlendiricisi ikinci bir NAT yapıyorsa o hattın sorguları **aday** oturumları
->   sıralar ([CORRELATION.md](CORRELATION.md) bölüm 3); genel IP başka müşterilerle
+>   sıralar ([CORRELATION.md](../docs/CORRELATION.md) bölüm 3); genel IP başka müşterilerle
 >   paylaşılıyorsa (CGNAT) aday listesi doğru oturumu içermeyebilir, kesin yanıt için servis
 >   sağlayıcının NAT kaydı gerekir. IPv6 adresleriyle 5651 sorgusu desteklenmez: kira kayıtları
 >   (DHCP, `ARP-LOG`) yalnızca IPv4 adreslerini kapsar.
@@ -3762,22 +3762,22 @@ EN:
 >   the MAC address, the device and the person rests on the DHCP server's lease records:
 >   - **MikroTik as DHCP server:** the main MikroTik router's lease records (`assigned` /
 >     `deassigned`) are used; the hourly `ARP-LOG` script on the main router (optional, written
->     on site; [DEVICE-SETUP.md](DEVICE-SETUP.md) section 3) adds static-IP devices and the gaps
+>     on site; [DEVICE-SETUP.md](../docs/DEVICE-SETUP.md) section 3) adds static-IP devices and the gaps
 >     between lease records with **medium confidence**.
 >   - **FortiGate as DHCP server (FortiGate-only networks):** the FortiGate DHCP server's event
 >     records (DHCP Ack / Release) feed the lease timeline. Their format comes from the FortiOS
 >     documentation and one community sample; it is verified on site at the first installation
->     ([DEVICE-SETUP.md](DEVICE-SETUP.md) section 2.4), and until then reports say so. Only
+>     ([DEVICE-SETUP.md](../docs/DEVICE-SETUP.md) section 2.4), and until then reports say so. Only
 >     records of sources configured as a FortiGate are used. Every network the FortiGate serves
 >     by DHCP is entered on the Cihazlar ve Kişiler page, even without a VLAN number: chains of
 >     addresses outside the entered networks are shown with low confidence. A network added or
 >     changed later applies to past leases only once the leases are rebuilt
->     ([FIRST-STEPS.md](FIRST-STEPS.md) section 5). Static-IP devices
+>     ([FIRST-STEPS.md](../docs/FIRST-STEPS.md) section 5). Static-IP devices
 >     have no lease: the
 >     chain ends at the internal IP; on interfaces whose gateway is the FortiGate, after a site
 >     check with two clients, the srcmac field of the FortiGate session record can optionally
 >     give the MAC address as **partial evidence**, with low confidence
->     ([DEVICE-SETUP.md](DEVICE-SETUP.md) section 2.5).
+>     ([DEVICE-SETUP.md](../docs/DEVICE-SETUP.md) section 2.5).
 >   - **Both together:** when the two DHCP servers serve different networks, both are used.
 >   - **Another DHCP server (e.g. Windows):** this version does not read its records; leases come
 >     only from MikroTik `ARP-LOG`, with medium confidence. Without `ARP-LOG` a 5651 lookup ends
@@ -3789,7 +3789,7 @@ EN:
 >   its interfaces, the NAT type and port preservation.
 >   When the public address is on the FortiGate itself (direct), public IP + port identify the
 >   session **exactly**. When the ISP router does a second NAT, lookups for that line rank
->   **candidate** sessions ([CORRELATION.md](CORRELATION.md) section 3); when the public IP is
+>   **candidate** sessions ([CORRELATION.md](../docs/CORRELATION.md) section 3); when the public IP is
 >   shared with other customers (CGNAT), the candidate list may not contain the right session,
 >   and an exact answer needs the ISP's NAT record. 5651 lookups by IPv6 address are not
 >   supported: lease records (DHCP, `ARP-LOG`) cover IPv4 addresses only.
