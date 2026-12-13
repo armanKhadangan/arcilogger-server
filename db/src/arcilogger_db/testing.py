@@ -32,6 +32,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final, cast
 
+import psycopg
 from sqlalchemy import URL, Engine, make_url, select, text
 from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.orm import Session
@@ -162,10 +163,7 @@ class TestServer:
             ) from exc
 
     def create_database(self, name: str, *, template: str = "template0") -> None:
-        """``CREATE DATABASE`` (UTF-8, C collation); retries while the template is busy and ends
-        the template's sessions in between. A session it may not end, of another role (e.g. an
-        autovacuum worker, which only a superuser may end), is waited out the same way (#361),
-        as :meth:`drop_database` waits."""
+        """``CREATE DATABASE`` (UTF-8, C collation); retries while the template is busy."""
         options = "ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C'" if template == "template0" else ""
         statement = f'CREATE DATABASE "{name}" TEMPLATE "{template}" {options}'
         for attempt in range(8):
@@ -177,11 +175,7 @@ class TestServer:
                 busy = "being accessed by other users" in str(exc.orig)
                 if not busy or attempt == 7:
                     raise
-                try:
-                    self._terminate(template)
-                except DBAPIError as denied:
-                    if "terminate" not in str(denied.orig):
-                        raise
+                self._terminate(template)
                 time.sleep(0.1 * (attempt + 1))
 
     def drop_database(self, name: str) -> None:
@@ -198,14 +192,24 @@ class TestServer:
                 time.sleep(0.2 * (attempt + 1))
 
     def _terminate(self, database: str) -> None:
+        """End the sessions in ``database``, one at a time. A session the role may not end is
+        left (#361), e.g. an autovacuum worker in a template just migrated: only a superuser may
+        end it, and the test role is not one. It ends by itself, and a copy of a template it is
+        still in waits for it like any busy template (:meth:`create_database`)."""
         with self._admin.connect() as connection:
-            connection.execute(
+            sessions = connection.scalars(
                 text(
-                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "SELECT pid FROM pg_stat_activity "
                     "WHERE datname = :name AND pid <> pg_backend_pid()"
                 ),
                 {"name": database},
-            )
+            ).all()
+            for pid in sessions:
+                try:
+                    connection.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": pid})
+                except DBAPIError as exc:
+                    if not isinstance(exc.orig, psycopg.errors.InsufficientPrivilege):
+                        raise
 
     def drop_stale(self) -> list[str]:
         """Drop databases of earlier, no longer running test processes on this host."""

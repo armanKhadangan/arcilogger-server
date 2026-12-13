@@ -27,25 +27,44 @@ def test_needs_db(db_session):
 #: end a session (an autovacuum worker's, for a role that is not a superuser).
 BUSY = 'source database "arci_tpl_ornek" is being accessed by other users'
 DENIED = "permission denied to terminate process"
+#: The sessions in the stand-in template: an autovacuum worker and one the test role may end.
+AUTOVACUUM, OWN = 4101, 4102
+
+
+class Rows(list[int]):
+    """A result's ``scalars()`` (only ``all()`` is used)."""
+
+    def all(self) -> list[int]:
+        return list(self)
 
 
 class BusyTemplateAdmin:
-    """Stands in for :class:`TestServer`'s admin engine: ``CREATE DATABASE`` finds the template
-    busy for its first ``busy`` attempts, and ending the sessions in it is always refused."""
+    """Stands in for :class:`TestServer`'s admin engine. ``CREATE DATABASE`` finds the template
+    busy for its first ``busy`` attempts; in it are an autovacuum worker, whose end is refused
+    with ``refusal``, and a session the role may end."""
 
-    def __init__(self, busy: int) -> None:
+    def __init__(self, busy: int, refusal: Exception | None = None) -> None:
         self.busy = busy
+        self.refusal = refusal or psycopg.errors.InsufficientPrivilege(DENIED)
         self.statements: list[str] = []
 
     @contextlib.contextmanager
     def connect(self) -> Iterator[BusyTemplateAdmin]:
         yield self
 
+    def scalars(self, statement: Any, parameters: Any = None) -> Rows:
+        self.statements.append("sessions")
+        return Rows([AUTOVACUUM, OWN])
+
     def execute(self, statement: Any, parameters: Any = None) -> None:
         sql = str(statement)
         if "pg_terminate_backend" in sql:
-            self.statements.append("terminate")
-            raise ProgrammingError(sql, parameters, psycopg.errors.InsufficientPrivilege(DENIED))
+            # one session, or every session in the database (refused at the first it may not end)
+            for pid in [parameters["pid"]] if "pid" in parameters else [AUTOVACUUM, OWN]:
+                self.statements.append(f"terminate {pid}")
+                if pid == AUTOVACUUM:
+                    raise ProgrammingError(sql, parameters, self.refusal)
+            return
         self.statements.append("create")
         if self.busy:
             self.busy -= 1
@@ -109,21 +128,28 @@ def test_names_are_unique_and_recognisable() -> None:
     assert all(len(name) <= 63 for name in names)
 
 
-def test_a_busy_template_is_waited_out_when_its_sessions_cannot_be_ended(
+def test_a_session_the_test_role_may_not_end_is_left_in_the_template(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``CREATE DATABASE … TEMPLATE`` fails while another session is in the template, and the
-    helper ends the template's sessions between its attempts. A session the test role may not
-    end, such as an autovacuum worker, no longer fails the copy (#361): it is waited out like a
-    busy template, as ``drop_database`` waits. The attempts and their back-off are unchanged,
-    and a template still busy at the last attempt still fails."""
+    """The helper ends a template's sessions: when ``create_template`` has migrated it, and
+    between the attempts of a copy that finds it busy. A session the test role may not end, such
+    as an autovacuum worker in the template just migrated, no longer fails the session's
+    template or a test's copy (#361): it is left, every other session is still ended, and a copy
+    waits for it like any busy template. Only that refusal is tolerated; the copy's attempts and
+    back-off are unchanged, and a template still busy at the last attempt still fails."""
     slept: list[float] = []
     monkeypatch.setattr(time, "sleep", slept.append)
     server = TestServer("postgresql://arci_test:arci_test@127.0.0.1:1/postgres")
+    ending = ["sessions", f"terminate {AUTOVACUUM}", f"terminate {OWN}"]
+    admin = BusyTemplateAdmin(busy=0)
+    monkeypatch.setattr(server, "_admin", admin)
+    server._terminate("arci_tpl_ornek")  # the last step of create_template
+    assert admin.statements == ending
+
     admin = BusyTemplateAdmin(busy=2)
     monkeypatch.setattr(server, "_admin", admin)
     server.create_database("arci_t_ornek", template="arci_tpl_ornek")
-    assert admin.statements == ["create", "terminate", "create", "terminate", "create"]
+    assert admin.statements == ["create", *ending, "create", *ending, "create"]
     assert slept == pytest.approx([0.1, 0.2])
 
     slept.clear()
@@ -131,8 +157,13 @@ def test_a_busy_template_is_waited_out_when_its_sessions_cannot_be_ended(
     monkeypatch.setattr(server, "_admin", admin)
     with pytest.raises(OperationalError, match="being accessed by other users"):
         server.create_database("arci_t_ornek", template="arci_tpl_ornek")
-    assert admin.statements == ["create", "terminate"] * 7 + ["create"]
+    assert admin.statements == ["create", *ending] * 7 + ["create"]
     assert slept == pytest.approx([0.1 * attempt for attempt in range(1, 8)])
+
+    timeout = psycopg.errors.QueryCanceled("canceling statement due to statement timeout")
+    monkeypatch.setattr(server, "_admin", BusyTemplateAdmin(busy=0, refusal=timeout))
+    with pytest.raises(ProgrammingError, match="statement timeout"):
+        server._terminate("arci_tpl_ornek")
 
 
 def test_each_test_gets_its_own_database(db_engine: Engine, pg_template: str) -> None:
