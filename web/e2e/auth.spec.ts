@@ -141,9 +141,10 @@ test.describe('sign-in', () => {
     const proceed = page.getByRole('button', { name: 'Devam et' });
     await expect(proceed).toBeDisabled();
     await page.getByRole('button', { name: 'Kodları kopyala' }).click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      RECOVERY_CODES.join('\n'),
-    );
+    // Windows' clipboard hands plain text back with CRLF line ends; the codes and their order are
+    // what the button copies.
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied.replace(/\r\n/g, '\n')).toBe(RECOVERY_CODES.join('\n'));
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'İndir (.txt)' }).click(),
