@@ -17,6 +17,11 @@
          uv.lock for Windows x64 / CPython 3.12, hash-checked, with the Python that is shipped.
       3. Builds the web interface (npm ci, npm run build; that build fails if it would contain a
          source map or the developer UI kit, web/vite.config.ts).
+         Then every third-party wheel of wheels\deps and every npm package the web interface is
+         built from (not a development dependency) goes into THIRD-PARTY-NOTICES.txt with its
+         version, licence and licence texts, copied into licenses\python\ and licenses\npm\
+         (tools\release\third_party_notices.py, run by the shipped Python); the build stops when
+         the wheels differ from uv.lock or a package declares no licence and ships no text.
       4. Assembles dist\ARCILOGGER-<version>\ with bundle-manifest.json (every file with SHA-256)
          and SHA256SUMS, and prints the bundle fingerprint (SHA-256 of SHA256SUMS): compare it on
          the server before installing.
@@ -404,6 +409,22 @@ $webDist = Join-Path $RepoRoot 'web\dist'
 if (-not (Test-Path -LiteralPath (Join-Path $webDist 'index.html'))) { throw 'web\dist\index.html yok [missing].' }
 Copy-Item -LiteralPath $webDist -Destination (Join-Path $stage 'web') -Recurse -Force
 
+# --- third-party packages: licences ------------------------------------------------------------------------
+
+Write-ArciStep 'Üçüncü taraf paketlerin lisansları [third-party package licences]'
+# Every wheel of wheels\deps (ARCILOGGER's own wheels are in wheels\arcilogger) and every npm package
+# of web\package-lock.json that is not a development dependency, with its version, its licence and
+# the licence texts it ships, copied into licenses\python\ and licenses\npm\. Standard library
+# only, run by the shipped Python. It stops the build when the wheels differ from uv.lock's runtime
+# closure or a package declares no licence and ships no licence text; a package without a licence
+# text is listed and reported, never left out.
+$packageNotices = Join-Path $work 'package-notices.txt'
+Invoke-ArciExe -FilePath $buildPython -ArgumentList @(
+    '-I', (Join-Path $RepoRoot 'tools\release\third_party_notices.py'),
+    '--wheels', $depWheels, '--uv-lock', (Join-Path $RepoRoot 'uv.lock'),
+    '--npm-lock', (Join-Path $RepoRoot 'web\package-lock.json'), '--node-modules', (Join-Path $RepoRoot 'web\node_modules'),
+    '--licenses', (Join-Path $stage 'licenses'), '--output', $packageNotices)
+
 # --- scripts, definitions, documents -------------------------------------------------------------------------
 
 Write-ArciStep 'Betikler ve tanımlar [scripts and definitions]'
@@ -449,6 +470,8 @@ foreach ($component in $catalog.components) {
     [void]$notices.AppendLine(("  source: {0}" -f $component.download_page))
     [void]$notices.AppendLine('')
 }
+# The Python and npm packages (third_party_notices.py above).
+[void]$notices.Append([System.IO.File]::ReadAllText($packageNotices, [System.Text.Encoding]::UTF8))
 Write-ArciUtf8File -Path (Join-Path $stage 'THIRD-PARTY-NOTICES.txt') -Text $notices.ToString().Replace("`r`n", "`n")
 
 $readme = @(

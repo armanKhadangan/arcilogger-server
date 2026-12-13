@@ -371,6 +371,50 @@ def test_bundled_components_carry_verified_licence_texts() -> None:
     assert "THIRD-PARTY-NOTICES.txt" in script
 
 
+def test_bundle_notices_cover_every_shipped_python_and_npm_package() -> None:
+    """THIRD-PARTY-NOTICES.txt names every shipped package, not only components.json: the build
+    runs tools/release/third_party_notices.py (tests/test_third_party_notices.py) with the shipped
+    Python over the third-party wheels of wheels\\deps and the npm packages the web interface is
+    built from, after both exist, and appends its section to the notices; the licence texts land
+    in the bundle's licenses\\ folder, which SHA256SUMS, Setup and the installer carry whole."""
+    build = (INSTALLER / "Build-ArciBundle.ps1").read_text(encoding="utf-8-sig")
+    start = build.index(
+        "Invoke-ArciExe -FilePath $buildPython -ArgumentList @(\n    '-I', (Join-Path"
+    )
+    call = build[start : build.index(")\n", build.index("'--output'", start)) + 1]
+    assert "(Join-Path $RepoRoot 'tools\\release\\third_party_notices.py')" in call
+    for argument in (
+        "'--wheels', $depWheels",  # the third-party wheels only, not wheels\arcilogger
+        "'--uv-lock', (Join-Path $RepoRoot 'uv.lock')",
+        "'--npm-lock', (Join-Path $RepoRoot 'web\\package-lock.json')",
+        "'--node-modules', (Join-Path $RepoRoot 'web\\node_modules')",
+        "'--licenses', (Join-Path $stage 'licenses')",
+        "'--output', $packageNotices",
+    ):
+        assert argument in call, argument
+    assert "$depWheels = Join-Path $wheels 'deps'" in build
+    downloaded = build.index("'--dest', $depWheels")
+    web_built = build.index("Invoke-ArciExe -FilePath 'npm' -ArgumentList @('run', 'build')")
+    appended = build.index(
+        "[void]$notices.Append([System.IO.File]::ReadAllText($packageNotices, "
+        "[System.Text.Encoding]::UTF8))"
+    )
+    components = build.index("foreach ($component in $catalog.components) {\n    [void]$notices")
+    written = build.index("Write-ArciUtf8File -Path (Join-Path $stage 'THIRD-PARTY-NOTICES.txt')")
+    sums = build.index("$sums = @(Get-StageFiles")
+    assert downloaded < web_built < start < components < appended < written < sums
+    # Every file of the stage, licenses\python\ and licenses\npm\ included, is in SHA256SUMS.
+    stage_files = _function(build, "Get-StageFiles")
+    assert "Get-ChildItem -LiteralPath $stageRoot -Recurse -File" in stage_files
+    # Setup copies the whole bundle; the installer copies licenses\ with its subfolders.
+    iss = (INSTALLER / "ARCILOGGER.iss").read_text(encoding="utf-8-sig")
+    assert 'Source: "{#BundleDir}\\*"; DestDir: "{tmp}\\bundle"; Flags: recursesubdirs' in iss
+    support = INSTALL_SCRIPT.read_text(encoding="utf-8-sig")
+    support = support[support.index("Invoke-Step 'support.copy'") :]
+    support = support[: support.index("Invoke-Step 'version.write'")]
+    assert "Copy-Item -LiteralPath $source -Destination $InstallDir -Recurse -Force" in support
+
+
 def test_bundled_postgresql_is_pinned_on_first_download() -> None:
     """0.4.0 P1: EDB's PostgreSQL 16 binaries archive (no installer). EDB publishes no checksum, so
     the release job pins it on its first download (-PinComponent); until then the build leaves it
@@ -6363,7 +6407,18 @@ def test_bundle_never_ships_the_license_issuer() -> None:
     build = (INSTALLER / "Build-ArciBundle.ps1").read_text(encoding="utf-8-sig")
     sources = re.findall(r"Join-Path \$(?:RepoRoot|Windows) '([^']+)'", build)
     assert sources, "the build's sources are found"
-    assert not [s for s in sources if s.lower().split("\\")[0] == "tools"], sources
+    # The one build tool of tools\: run by the shipped Python to write the third-party notices
+    # (tools\release, standard library only), never copied into the bundle.
+    notices_tool = "tools\\release\\third_party_notices.py"
+    assert not [s for s in sources if s.lower().split("\\")[0] == "tools" and s != notices_tool], (
+        sources
+    )
+    for use in re.finditer(re.escape(f"(Join-Path $RepoRoot '{notices_tool}')"), build):
+        line_start = build.rindex("\n", 0, use.start()) + 1
+        assert build[line_start : use.start()] == "    '-I', ", "only run: python -I <tool>"
+        assert build[:line_start].endswith(
+            "Invoke-ArciExe -FilePath $buildPython -ArgumentList @(\n"
+        )
 
 
 def test_next_steps_show_the_request_code_and_the_licensor() -> None:

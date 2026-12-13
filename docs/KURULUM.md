@@ -400,6 +400,12 @@ Betik şunları yapar ve herhangi bir özet (SHA-256) tutmazsa **durur**:
   birlikte program klasörüne kopyalar.
 - ARCILOGGER paketlerini derler, `uv.lock` içindeki tüm bağımlılıkları Windows / Python 3.12 için
   özetleriyle (hash) indirir, web arayüzünü derler.
+- Pakete giren her üçüncü taraf Python paketini (`wheels\deps`) ve web arayüzünün derlendiği her npm
+  paketini (geliştirme bağımlılıkları hariç) sürümü, lisansı ve lisans metinlerinin yoluyla
+  `THIRD-PARTY-NOTICES.txt` dosyasına yazar; paketlerin kendi lisans metinlerini `licenses\python\`
+  ve `licenses\npm\` klasörlerine kopyalar. Python paketleri `uv.lock` ile uyuşmazsa ya da bir paket
+  hiçbir lisans bildirmiyor ve lisans metni de taşımıyorsa durur; lisans metni taşımayan bir paket
+  listede "licence text: none shipped by the package" satırıyla yer alır ve uyarı olarak yazdırılır.
 - `dist\ARCILOGGER-<sürüm>\` klasörünü, `bundle-manifest.json` ve `SHA256SUMS` dosyalarını
   oluşturur ve **paket parmak izini** (SHA256SUMS dosyasının SHA-256 değeri) yazdırır; aynı değer
   `dist\ARCILOGGER-<sürüm>.fingerprint.txt` içindedir. Bu değeri not edin.
