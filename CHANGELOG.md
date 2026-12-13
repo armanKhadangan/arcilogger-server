@@ -17,6 +17,19 @@ versions follow [Semantic Versioning](https://semver.org/).
   no licence text; a package without a licence text is listed and reported
   (`tools/release/third_party_notices.py`).
 
+### Fixed
+- **The replica carries the deletion and renewal records, so a vault restored from it verifies.**
+  The Replica task copied only the sealed day folders: after a server loss, a vault restored from
+  the replica lacked the stamped deletion records, the chain anchor its oldest day needs and the
+  renewal records, so its chain could fail to verify ("day ... is missing") and a renewed token
+  showed as uncovered once its time-stamp certificate had expired. The task now also copies
+  `vault\deletions` and `vault\renewals` (append-only, with the same hash checks and alerts as the
+  days; a replica of an earlier version gets them on its next run) and writes the anchor its own
+  oldest day needs. Retention finishes several unfinished deletion records oldest first, so on a
+  restored vault the anchor only moves forward. Nothing is ever deleted on the replica; whether
+  days destroyed on the server may stay on a write-once share is for the organisation's counsel
+  (YEDEKLEME/BACKUP section 5).
+
 ### Security
 - **The web interface uses i18next 26.3.4 and the API opentelemetry-api 1.46.1**: fixes
   GHSA-6jcc-5g8w-32mx (i18next's `deepExtend` could corrupt shared built-in objects, a denial of

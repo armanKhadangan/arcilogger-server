@@ -50,6 +50,7 @@ from arcilogger_core.cli import _build_parser as core_parser
 from arcilogger_core.cli import main as core_main
 from arcilogger_core.config import BackupConfig, Config, IngestConfig, WorkerConfig
 from arcilogger_core.evidence.standalone.verify import LEVEL_LABELS
+from arcilogger_core.layout import Layout
 from arcilogger_core.license import LICENSOR_EMAIL, LICENSOR_NAME, TRIAL_DAYS
 from arcilogger_core.license.errors import HTTP_STATUS, MESSAGES
 from arcilogger_core.license.modules import CORE_MODULE, MODULES
@@ -58,6 +59,8 @@ from arcilogger_core.license.state import (
     TRIAL_CLOCK_TOLERANCE,
     UNLICENSED_USERS,
 )
+from arcilogger_core.replica import STAGING
+from arcilogger_core.retention import RECORD_SUFFIX
 from arcilogger_db.cli import _build_parser as db_parser
 from arcilogger_db.models import LICENSE_MAX_BYTES, Base
 from arcilogger_db.settings import DEFAULT_SETTINGS
@@ -559,6 +562,24 @@ def test_backup_runbooks_match_the_commands_and_keys(name: str) -> None:
         section = _section(_doc(name_), "## 10.", "## 11.")
         assert "& $db backup run" in section, name_
         assert ("YEDEKLEME.md" in section) or ("BACKUP.md" in section), name_
+
+
+@pytest.mark.parametrize("name", BACKUP_DOCS)
+def test_backup_runbooks_say_what_the_replica_brings_back(name: str) -> None:
+    """Section 5 names what the Replica task copies besides the days (the deletion and renewal
+    records, the chain anchor), the folder not to copy back, the check of the restored chain
+    and what retention does with deleted days that come back."""
+    section = _section(_doc(name), "## 5.", "## 6.")
+    layout = Layout(Path("D:/ARCILOGGER"))
+    for needed in (
+        f"{layout.deletions.name}\\*{RECORD_SUFFIX}",
+        f"{layout.renewals_dir.name}\\*.json",
+        f"{layout.deletions.name}\\{layout.chain_anchor.name}",
+        STAGING,
+        "& $core verify --all",
+        "R20-retention",
+    ):
+        assert needed in section, needed
 
 
 @pytest.mark.parametrize("name", ["KURULUM.md", "INSTALL.md"])

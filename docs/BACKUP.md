@@ -21,7 +21,7 @@ $db     = "$arci\arcilogger-db.exe"
 |---|---|---|
 | Database: users and roles, 5651 lookups with their request details, records of stored reports and evidence packages, changed settings, persons, device names and notes, alert states, privacy-notice acceptances, the audit log, the parsed log rows | PostgreSQL (`D:\ARCILOGGER\db`) | **Every night at 01:40**, `D:\ARCILOGGER\backups\scheduled\` (this document) |
 | Pre-upgrade database dump | `D:\ARCILOGGER\backups\db\` | The installer, before every upgrade; never deleted automatically |
-| Raw logs and the vault (sealed days) | `D:\ARCILOGGER\spool`, `D:\ARCILOGGER\vault` | Evidence files, **not** in the database backup; their second copy is the replica (`[replica]`, e.g. a WORM folder on a NAS; off by default, [FIRST-STEPS.md](FIRST-STEPS.md) section 10) |
+| Raw logs and the vault (sealed days) | `D:\ARCILOGGER\spool`, `D:\ARCILOGGER\vault` | Evidence files, **not** in the database backup; their second copy is the replica (`[replica]`, e.g. a WORM folder on a NAS; off by default, [FIRST-STEPS.md](FIRST-STEPS.md) section 10); with the days the replica also carries the deletion and renewal records (section 5) |
 | Evidence packages, stored official reports (PDF) | `D:\ARCILOGGER\exports` | Not backed up (packages are kept 30 days; reports are never deleted) |
 | `secret.key`, `secrets.json`, `arcilogger.toml`, Caddy CA (`caddy\`), `kamusm-roots`, Zamane | `C:\ProgramData\ARCILOGGER` | Not backed up: **by hand, once, separately** (section 3) |
 
@@ -347,6 +347,32 @@ the installer keeps an existing key and configuration; (3) bring the vault back 
 into `D:\ARCILOGGER\vault`; (4) run the installer; (5) restore the newest dump into a new database
 as above and switch ARCILOGGER to it. This order is **to be verified on site**; try it in the
 first drill.
+
+**What the replica brings back.** The replica holds every sealed day it received
+(`<YYYY>\<MM>\<DD>`), the retention job's deletion records with their time-stamp tokens
+(`deletions\*-imha.json`, `….zd`), the renewal records with theirs (`renewals\*.json`, `….zd`)
+and — when the replica was switched on after retention had deleted days — the chain anchor its
+oldest day links to (`deletions\chain-anchor.json`). The Replica task copies the records every hour
+by the rules of the days: under a temporary name first, the SHA-256 checked; a different file on
+the replica is never overwritten, and each problem opens one `R20-replica` alert. A replica of a
+version before this one holds only the day folders; the records it lacks are added on the task's
+next run, and nothing already on the replica changes. When you bring the vault back, copy
+everything except the `.arcilogger-staging` folder (unfinished copies) into
+`D:\ARCILOGGER\vault`, then check the chain: `& $core verify --all`. The sealing's marker files
+(`deletions\*-imha.sealed`) are not copied to the replica: the manifest of the first day sealed in
+the restored vault lists the restored deletion records again; that is expected.
+
+**Deleted days come back.** The retention job deletes only from the server's vault; nothing is
+ever deleted on the replica (on a WORM share nothing can be). A vault restored from a replica that
+holds those days holds them again, together with the deletion records that list them; ARCILOGGER
+shows them as sealed days and verifies them. With retention on (`[retention] enabled`), the next
+run of the Retention task deletes them again by the restored records, oldest record first, as it
+finishes an interrupted run: no new deletion record is written, the chain anchor moves forward,
+and each record raises an info-level `R20-retention` alert. With retention off, the days stay in
+the vault until it is switched on. The copies on the replica stay in either case. How days whose
+deletion is recorded and that remain on a write-once (WORM) replica stand against KVKK's
+destruction obligations is a question for the owner and legal counsel; ARCILOGGER does not decide
+it and deletes nothing on the replica.
 
 ## 6. Restore drill (every three months)
 
