@@ -81,12 +81,12 @@
         "overdue": false,
         "replica": "ok",
         "sealed_at": "2026-10-05T00:30:00+03:00",
-        "serial": "641398DBE13829C6",
+        "serial": "77EB77B551000537",
         "stamped_late": false,
         "state": "verified",
         "tone": "ok",
         "verification": {
-          "at": "2026-10-13T04:00:11.179833Z",
+          "at": "2026-10-13T04:00:36.484000Z",
           "ok": true,
           "source": "on_demand"
         }
@@ -104,12 +104,12 @@
         "overdue": false,
         "replica": "ok",
         "sealed_at": "2026-10-06T00:30:00+03:00",
-        "serial": "2FBE76AF8DA80317",
+        "serial": "1F2D00DE338FD026",
         "stamped_late": false,
         "state": "verified",
         "tone": "ok",
         "verification": {
-          "at": "2026-10-13T04:00:11.555786Z",
+          "at": "2026-10-13T04:00:37.469000Z",
           "ok": true,
           "source": "on_demand"
         }
@@ -127,7 +127,7 @@
         "overdue": false,
         "replica": "ok",
         "sealed_at": "2026-10-09T01:00:00+03:00",
-        "serial": "1E1A819D913837C0",
+        "serial": "4D8B4F8DB7A677EA",
         "stamped_late": true,
         "state": "late",
         "tone": "warning",
@@ -146,7 +146,7 @@
         "overdue": false,
         "replica": "ok",
         "sealed_at": "2026-10-09T01:20:00+03:00",
-        "serial": "4BB67E9FE21DF220",
+        "serial": "104584D55FC6F2C9",
         "stamped_late": false,
         "state": "sealed",
         "tone": "warning",
@@ -165,12 +165,12 @@
         "overdue": false,
         "replica": "missing",
         "sealed_at": "2026-10-09T01:30:00+03:00",
-        "serial": "4E16B1E210DB33C",
+        "serial": "61ADA0A3D932EE14",
         "stamped_late": false,
         "state": "verified",
         "tone": "ok",
         "verification": {
-          "at": "2026-10-13T04:00:09.905790Z",
+          "at": "2026-10-13T04:00:32.469000Z",
           "ok": true,
           "source": "on_demand"
         }
@@ -188,7 +188,7 @@
         "overdue": false,
         "replica": "missing",
         "sealed_at": "2026-10-10T00:30:00+03:00",
-        "serial": "9ECCB87E62EBC4D",
+        "serial": "64A4EC0C60B8B137",
         "stamped_late": false,
         "state": "sealed",
         "tone": "warning",
@@ -207,7 +207,7 @@
         "overdue": false,
         "replica": "missing",
         "sealed_at": "2026-10-11T00:30:00+03:00",
-        "serial": "600595A66AF98FE",
+        "serial": "48800A930D9DD356",
         "stamped_late": false,
         "state": "sealed",
         "tone": "warning",
@@ -1396,12 +1396,12 @@
           "overdue": false,
           "replica": "ok",
           "sealed_at": "2026-10-05T00:30:00+03:00",
-          "serial": "641398DBE13829C6",
+          "serial": "77EB77B551000537",
           "stamped_late": false,
           "state": "verified",
           "tone": "ok",
           "verification": {
-            "at": "2026-10-13T04:00:11.179833Z",
+            "at": "2026-10-13T04:00:36.484000Z",
             "ok": true,
             "source": "on_demand"
           }
@@ -1419,12 +1419,12 @@
           "overdue": false,
           "replica": "ok",
           "sealed_at": "2026-10-06T00:30:00+03:00",
-          "serial": "2FBE76AF8DA80317",
+          "serial": "1F2D00DE338FD026",
           "stamped_late": false,
           "state": "verified",
           "tone": "ok",
           "verification": {
-            "at": "2026-10-13T04:00:11.555786Z",
+            "at": "2026-10-13T04:00:37.469000Z",
             "ok": true,
             "source": "on_demand"
           }
@@ -1442,7 +1442,7 @@
           "overdue": false,
           "replica": "ok",
           "sealed_at": "2026-10-09T01:00:00+03:00",
-          "serial": "1E1A819D913837C0",
+          "serial": "4D8B4F8DB7A677EA",
           "stamped_late": true,
           "state": "late",
           "tone": "warning",
@@ -1461,7 +1461,7 @@
           "overdue": false,
           "replica": "ok",
           "sealed_at": "2026-10-09T01:20:00+03:00",
-          "serial": "4BB67E9FE21DF220",
+          "serial": "104584D55FC6F2C9",
           "stamped_late": false,
           "state": "sealed",
           "tone": "warning",
@@ -1480,12 +1480,12 @@
           "overdue": false,
           "replica": "missing",
           "sealed_at": "2026-10-09T01:30:00+03:00",
-          "serial": "4E16B1E210DB33C",
+          "serial": "61ADA0A3D932EE14",
           "stamped_late": false,
           "state": "verified",
           "tone": "ok",
           "verification": {
-            "at": "2026-10-13T04:00:09.905790Z",
+            "at": "2026-10-13T04:00:32.469000Z",
             "ok": true,
             "source": "on_demand"
           }
@@ -1503,7 +1503,7 @@
           "overdue": false,
           "replica": "missing",
           "sealed_at": "2026-10-10T00:30:00+03:00",
-          "serial": "9ECCB87E62EBC4D",
+          "serial": "64A4EC0C60B8B137",
           "stamped_late": false,
           "state": "sealed",
           "tone": "warning",
@@ -1522,7 +1522,7 @@
           "overdue": false,
           "replica": "missing",
           "sealed_at": "2026-10-11T00:30:00+03:00",
-          "serial": "600595A66AF98FE",
+          "serial": "48800A930D9DD356",
           "stamped_late": false,
           "state": "sealed",
           "tone": "warning",
@@ -2165,13 +2165,13 @@
         "late_reason": null,
         "path": "vault/2026/10/04/manifest-2026-10-04.json",
         "schema": "arcilogger.manifest/1",
-        "sha256": "1f21069efc4a82411f2e275400c5f4d790e4e6c26a65a6ca5352b0e3df71cf0c",
+        "sha256": "2136b6331518046a8ff1818cef2008b4dcac9a88eaae1900da5d485c9b068684",
         "stamped_late": false,
         "system": {
           "host": "ARCI-SRV01",
           "name": "ARCILOGGER",
           "site": "",
-          "version": "0.5.1"
+          "version": "0.5.2"
         },
         "tsa": {
           "digest": "sha256",
@@ -2193,8 +2193,8 @@
       "replica": {
         "files": 5,
         "status": "ok",
-        "target": "//NAS-01/arcilogger-worm/2026/10/04",
-        "verified_at": "2026-10-13T07:00:01+03:00"
+        "target": "//NAS-01/arcilogger-worm\\2026\\10\\04",
+        "verified_at": "2026-10-13T07:00:03+03:00"
       },
       "revocation": {
         "code": "crl-none",
@@ -2214,11 +2214,11 @@
       },
       "sealed": true,
       "sealed_at": "2026-10-05T00:30:00+03:00",
-      "serial": "641398DBE13829C6",
+      "serial": "77EB77B551000537",
       "stamped_late": false,
       "state": "verified",
       "token": {
-        "bytes": 1203,
+        "bytes": 1205,
         "check": {
           "errors": [],
           "errors_tr": [],
@@ -2233,8 +2233,8 @@
         "path": "vault/2026/10/04/manifest-2026-10-04.json.zd",
         "policy": "2.999.5651.1",
         "provider": "mock",
-        "serial": "641398DBE13829C6",
-        "sha256": "8798ba9567aa8342fbf5dbca9b2cf56e6f5cd06990db2cfc31d8ddb64bba0c32",
+        "serial": "77EB77B551000537",
+        "sha256": "d1c3f8d7f7a144836d5f5655f777dcc05d809b768ee745d82f466538cecbb247",
         "test_stamp": true,
         "tsa_cert_not_after": "2031-08-30T21:30:00Z",
         "tsa_cert_not_before": "2026-08-30T21:30:00Z",
@@ -2248,7 +2248,7 @@
         "lines": 72
       },
       "verification": {
-        "at": "2026-10-13T04:00:11.179833Z",
+        "at": "2026-10-13T04:00:36.484000Z",
         "by": "tolga",
         "deep": true,
         "errors": [],
@@ -2260,20 +2260,20 @@
       },
       "verifications": {
         "on_demand": {
-          "at": "2026-10-13T04:00:11.179833Z",
+          "at": "2026-10-13T04:00:36.484000Z",
           "by": "tolga",
           "deep": true,
           "details": {
-            "duration_ms": 291,
+            "duration_ms": 936,
             "gen_time": "2026-10-04T21:30:05+00:00",
             "root": "CN=ARCILOGGER Mock Root CA (TEST ONLY),O=ARCILOGGER TEST - NOT VALID,C=TR",
-            "serial": "641398DBE13829C6"
+            "serial": "77EB77B551000537"
           },
           "errors": [],
           "errors_tr": [],
           "ok": true,
           "outcome": "ok",
-          "started_at": "2026-10-13T04:00:10.888461Z",
+          "started_at": "2026-10-13T04:00:35.547000Z",
           "warnings": [],
           "warnings_tr": []
         },
@@ -2339,13 +2339,13 @@
         "late_reason": null,
         "path": "vault/2026/10/05/manifest-2026-10-05.json",
         "schema": "arcilogger.manifest/1",
-        "sha256": "ae50340eddfdfd98b0973a438fa7f6b61319b1518be32833b60b35ae7eea0469",
+        "sha256": "9572dbee7d18ec36cfbabc2716112d744f3c18565515137dbb2b6b6da0a8a3f2",
         "stamped_late": false,
         "system": {
           "host": "ARCI-SRV01",
           "name": "ARCILOGGER",
           "site": "",
-          "version": "0.5.1"
+          "version": "0.5.2"
         },
         "tsa": {
           "digest": "sha256",
@@ -2363,7 +2363,7 @@
       "overdue": false,
       "previous": {
         "day": "2026-10-04",
-        "manifest_sha256": "1f21069efc4a82411f2e275400c5f4d790e4e6c26a65a6ca5352b0e3df71cf0c",
+        "manifest_sha256": "2136b6331518046a8ff1818cef2008b4dcac9a88eaae1900da5d485c9b068684",
         "matches": true,
         "target": "vault",
         "token_sha256": "0000000000000000000000000000000000000000000000000000000000000002"
@@ -2373,8 +2373,8 @@
       "replica": {
         "files": 5,
         "status": "ok",
-        "target": "//NAS-01/arcilogger-worm/2026/10/05",
-        "verified_at": "2026-10-13T07:00:01+03:00"
+        "target": "//NAS-01/arcilogger-worm\\2026\\10\\05",
+        "verified_at": "2026-10-13T07:00:03+03:00"
       },
       "revocation": {
         "code": "crl-none",
@@ -2394,11 +2394,11 @@
       },
       "sealed": true,
       "sealed_at": "2026-10-06T00:30:00+03:00",
-      "serial": "2FBE76AF8DA80317",
+      "serial": "1F2D00DE338FD026",
       "stamped_late": false,
       "state": "verified",
       "token": {
-        "bytes": 1204,
+        "bytes": 1203,
         "check": {
           "errors": [],
           "errors_tr": [],
@@ -2413,8 +2413,8 @@
         "path": "vault/2026/10/05/manifest-2026-10-05.json.zd",
         "policy": "2.999.5651.1",
         "provider": "mock",
-        "serial": "2FBE76AF8DA80317",
-        "sha256": "677ce9bd87f9f9b31376672199d60402e9c980355904adad3182ff0fe03b97bb",
+        "serial": "1F2D00DE338FD026",
+        "sha256": "be14568ce888447d71c1bc0f8ff0a262f7d9369fcad47f69bd58af5cc9a4dbaa",
         "test_stamp": true,
         "tsa_cert_not_after": "2031-08-30T21:30:00Z",
         "tsa_cert_not_before": "2026-08-30T21:30:00Z",
@@ -2428,7 +2428,7 @@
         "lines": 72
       },
       "verification": {
-        "at": "2026-10-13T04:00:11.555786Z",
+        "at": "2026-10-13T04:00:37.469000Z",
         "by": "ayse.yilmaz",
         "deep": false,
         "errors": [],
@@ -2440,20 +2440,20 @@
       },
       "verifications": {
         "on_demand": {
-          "at": "2026-10-13T04:00:11.555786Z",
+          "at": "2026-10-13T04:00:37.469000Z",
           "by": "ayse.yilmaz",
           "deep": false,
           "details": {
-            "duration_ms": 318,
+            "duration_ms": 812,
             "gen_time": "2026-10-05T21:30:05+00:00",
             "root": "CN=ARCILOGGER Mock Root CA (TEST ONLY),O=ARCILOGGER TEST - NOT VALID,C=TR",
-            "serial": "2FBE76AF8DA80317"
+            "serial": "1F2D00DE338FD026"
           },
           "errors": [],
           "errors_tr": [],
           "ok": true,
           "outcome": "ok",
-          "started_at": "2026-10-13T04:00:11.237227Z",
+          "started_at": "2026-10-13T04:00:36.656000Z",
           "warnings": [],
           "warnings_tr": []
         },
@@ -2519,13 +2519,13 @@
         "late_reason": "sealing ran late",
         "path": "vault/2026/10/06/manifest-2026-10-06.json",
         "schema": "arcilogger.manifest/1",
-        "sha256": "9aa893eb120de93476776ebeab0eb8db43459cf82bacbf76ed0919f187e9760e",
+        "sha256": "a318524a935f4436ff6f8d7ab31a62657e52381a8cd59ec9149dec2565bf4f63",
         "stamped_late": true,
         "system": {
           "host": "ARCI-SRV01",
           "name": "ARCILOGGER",
           "site": "",
-          "version": "0.5.1"
+          "version": "0.5.2"
         },
         "tsa": {
           "digest": "sha256",
@@ -2543,7 +2543,7 @@
       "overdue": false,
       "previous": {
         "day": "2026-10-05",
-        "manifest_sha256": "ae50340eddfdfd98b0973a438fa7f6b61319b1518be32833b60b35ae7eea0469",
+        "manifest_sha256": "9572dbee7d18ec36cfbabc2716112d744f3c18565515137dbb2b6b6da0a8a3f2",
         "matches": true,
         "target": "vault",
         "token_sha256": "0000000000000000000000000000000000000000000000000000000000000003"
@@ -2553,8 +2553,8 @@
       "replica": {
         "files": 5,
         "status": "ok",
-        "target": "//NAS-01/arcilogger-worm/2026/10/06",
-        "verified_at": "2026-10-13T07:00:01+03:00"
+        "target": "//NAS-01/arcilogger-worm\\2026\\10\\06",
+        "verified_at": "2026-10-13T07:00:03+03:00"
       },
       "revocation": {
         "code": "crl-none",
@@ -2574,7 +2574,7 @@
       },
       "sealed": true,
       "sealed_at": "2026-10-09T01:00:00+03:00",
-      "serial": "1E1A819D913837C0",
+      "serial": "4D8B4F8DB7A677EA",
       "stamped_late": true,
       "state": "late",
       "token": {
@@ -2593,8 +2593,8 @@
         "path": "vault/2026/10/06/manifest-2026-10-06.json.zd",
         "policy": "2.999.5651.1",
         "provider": "mock",
-        "serial": "1E1A819D913837C0",
-        "sha256": "1d9dcd03e94b568407b4ad875bc3c700be0c8bf21d57ea52989ff69be2637e51",
+        "serial": "4D8B4F8DB7A677EA",
+        "sha256": "3bc975f2d8c763074db433efc69d048b04d19de08823f395aa91640d5495730f",
         "test_stamp": true,
         "tsa_cert_not_after": "2031-08-30T21:30:00Z",
         "tsa_cert_not_before": "2026-08-30T21:30:00Z",
@@ -2672,13 +2672,13 @@
         "late_reason": null,
         "path": "vault/2026/10/07/manifest-2026-10-07.json",
         "schema": "arcilogger.manifest/1",
-        "sha256": "bdd85262721526dd7499397ece7609bab2b67241925573595c5d7f0b7a47ba0f",
+        "sha256": "6a23d32763904c70f33ba65cfa045a753643321ae1eac0e75fa04acb415a4a88",
         "stamped_late": false,
         "system": {
           "host": "ARCI-SRV01",
           "name": "ARCILOGGER",
           "site": "",
-          "version": "0.5.1"
+          "version": "0.5.2"
         },
         "tsa": {
           "digest": "sha256",
@@ -2696,7 +2696,7 @@
       "overdue": false,
       "previous": {
         "day": "2026-10-06",
-        "manifest_sha256": "9aa893eb120de93476776ebeab0eb8db43459cf82bacbf76ed0919f187e9760e",
+        "manifest_sha256": "a318524a935f4436ff6f8d7ab31a62657e52381a8cd59ec9149dec2565bf4f63",
         "matches": true,
         "target": "vault",
         "token_sha256": "0000000000000000000000000000000000000000000000000000000000000004"
@@ -2706,8 +2706,8 @@
       "replica": {
         "files": 5,
         "status": "ok",
-        "target": "//NAS-01/arcilogger-worm/2026/10/07",
-        "verified_at": "2026-10-13T07:00:01+03:00"
+        "target": "//NAS-01/arcilogger-worm\\2026\\10\\07",
+        "verified_at": "2026-10-13T07:00:03+03:00"
       },
       "revocation": {
         "code": "crl-none",
@@ -2727,11 +2727,11 @@
       },
       "sealed": true,
       "sealed_at": "2026-10-09T01:20:00+03:00",
-      "serial": "4BB67E9FE21DF220",
+      "serial": "104584D55FC6F2C9",
       "stamped_late": false,
       "state": "sealed",
       "token": {
-        "bytes": 1205,
+        "bytes": 1204,
         "check": {
           "errors": [],
           "errors_tr": [],
@@ -2746,8 +2746,8 @@
         "path": "vault/2026/10/07/manifest-2026-10-07.json.zd",
         "policy": "2.999.5651.1",
         "provider": "mock",
-        "serial": "4BB67E9FE21DF220",
-        "sha256": "12db2d1b33c76a0f16107c2585a81625c187efe6d692a5cfdd2b2d46ee47fa7c",
+        "serial": "104584D55FC6F2C9",
+        "sha256": "2f3690deca7d4540a49b788fa1dc785892899a57bfdad27ae594e5111fe5a08a",
         "test_stamp": true,
         "tsa_cert_not_after": "2031-08-30T21:30:00Z",
         "tsa_cert_not_before": "2026-08-30T21:30:00Z",
@@ -2825,13 +2825,13 @@
         "late_reason": null,
         "path": "vault/2026/10/08/manifest-2026-10-08.json",
         "schema": "arcilogger.manifest/1",
-        "sha256": "2fda0c2fb6374c56ad2e0fbb85db73db81b7576760ff571f098166461782e468",
+        "sha256": "aa4e8ff3ab60c958ecd16bbe19d9b2c8ffd189e89afbda0e690e1f7d7fc70ad7",
         "stamped_late": false,
         "system": {
           "host": "ARCI-SRV01",
           "name": "ARCILOGGER",
           "site": "",
-          "version": "0.5.1"
+          "version": "0.5.2"
         },
         "tsa": {
           "digest": "sha256",
@@ -2849,7 +2849,7 @@
       "overdue": false,
       "previous": {
         "day": "2026-10-07",
-        "manifest_sha256": "bdd85262721526dd7499397ece7609bab2b67241925573595c5d7f0b7a47ba0f",
+        "manifest_sha256": "6a23d32763904c70f33ba65cfa045a753643321ae1eac0e75fa04acb415a4a88",
         "matches": true,
         "target": "vault",
         "token_sha256": "0000000000000000000000000000000000000000000000000000000000000005"
@@ -2877,7 +2877,7 @@
       },
       "sealed": true,
       "sealed_at": "2026-10-09T01:30:00+03:00",
-      "serial": "4E16B1E210DB33C",
+      "serial": "61ADA0A3D932EE14",
       "stamped_late": false,
       "state": "verified",
       "token": {
@@ -2896,8 +2896,8 @@
         "path": "vault/2026/10/08/manifest-2026-10-08.json.zd",
         "policy": "2.999.5651.1",
         "provider": "mock",
-        "serial": "4E16B1E210DB33C",
-        "sha256": "369e79a5bc8431aff63ad2af037bcb8b48094a1693d5a55b9ae8e8916cbb02c9",
+        "serial": "61ADA0A3D932EE14",
+        "sha256": "0e581c23afbfb4553df2d12e3522ed67dd2479ca2093b9fb2f5aabdd4215ad71",
         "test_stamp": true,
         "tsa_cert_not_after": "2031-08-30T21:30:00Z",
         "tsa_cert_not_before": "2026-08-30T21:30:00Z",
@@ -2911,7 +2911,7 @@
         "lines": 72
       },
       "verification": {
-        "at": "2026-10-13T04:00:09.905790Z",
+        "at": "2026-10-13T04:00:32.469000Z",
         "by": "tolga",
         "deep": true,
         "errors": [],
@@ -2927,20 +2927,20 @@
       },
       "verifications": {
         "on_demand": {
-          "at": "2026-10-13T04:00:09.905790Z",
+          "at": "2026-10-13T04:00:32.469000Z",
           "by": "tolga",
           "deep": true,
           "details": {
-            "duration_ms": 338,
+            "duration_ms": 890,
             "gen_time": "2026-10-08T22:30:05+00:00",
             "root": "CN=ARCILOGGER Mock Root CA (TEST ONLY),O=ARCILOGGER TEST - NOT VALID,C=TR",
-            "serial": "4E16B1E210DB33C"
+            "serial": "61ADA0A3D932EE14"
           },
           "errors": [],
           "errors_tr": [],
           "ok": true,
           "outcome": "ok",
-          "started_at": "2026-10-13T04:00:09.567568Z",
+          "started_at": "2026-10-13T04:00:31.578000Z",
           "warnings": [
             "2026/10/08/fortigate.log.gz: not read-only"
           ],
@@ -3059,13 +3059,13 @@
         "late_reason": null,
         "path": "vault/2026/10/09/manifest-2026-10-09.json",
         "schema": "arcilogger.manifest/1",
-        "sha256": "cf691bb0f5b95f6c05cb4c02e5f9e3c93397e9c4f726fe38a7d6cb2001176fce",
+        "sha256": "86dd24f3428ad114d2a770fda9284dd06e134cef2aa1965d471b1ea0cc52723f",
         "stamped_late": false,
         "system": {
           "host": "ARCI-SRV01",
           "name": "ARCILOGGER",
           "site": "",
-          "version": "0.5.1"
+          "version": "0.5.2"
         },
         "tsa": {
           "digest": "sha256",
@@ -3083,7 +3083,7 @@
       "overdue": false,
       "previous": {
         "day": "2026-10-08",
-        "manifest_sha256": "2fda0c2fb6374c56ad2e0fbb85db73db81b7576760ff571f098166461782e468",
+        "manifest_sha256": "aa4e8ff3ab60c958ecd16bbe19d9b2c8ffd189e89afbda0e690e1f7d7fc70ad7",
         "matches": true,
         "target": "vault",
         "token_sha256": "0000000000000000000000000000000000000000000000000000000000000006"
@@ -3111,11 +3111,11 @@
       },
       "sealed": true,
       "sealed_at": "2026-10-10T00:30:00+03:00",
-      "serial": "9ECCB87E62EBC4D",
+      "serial": "64A4EC0C60B8B137",
       "stamped_late": false,
       "state": "sealed",
       "token": {
-        "bytes": 1204,
+        "bytes": 1203,
         "check": {
           "errors": [],
           "errors_tr": [],
@@ -3130,8 +3130,8 @@
         "path": "vault/2026/10/09/manifest-2026-10-09.json.zd",
         "policy": "2.999.5651.1",
         "provider": "mock",
-        "serial": "9ECCB87E62EBC4D",
-        "sha256": "ddfe4f06401ef75c506da8845b1f01b92346d5b90fef12333e4e692fdec2efe7",
+        "serial": "64A4EC0C60B8B137",
+        "sha256": "e79314c1f6e65f8c66c7fb82cb33ded767fbc0aefc40347e52ee76a78988631f",
         "test_stamp": true,
         "tsa_cert_not_after": "2031-08-30T21:30:00Z",
         "tsa_cert_not_before": "2026-08-30T21:30:00Z",
@@ -3209,13 +3209,13 @@
         "late_reason": null,
         "path": "vault/2026/10/10/manifest-2026-10-10.json",
         "schema": "arcilogger.manifest/1",
-        "sha256": "d1486fc8ea84d61579e445485a324290d9246d113739ce6bf4e139ad61822d2c",
+        "sha256": "4f8595070e7117dff5b569357f349b3cfd1e1013563fdffcb0b65000b4acce7c",
         "stamped_late": false,
         "system": {
           "host": "ARCI-SRV01",
           "name": "ARCILOGGER",
           "site": "",
-          "version": "0.5.1"
+          "version": "0.5.2"
         },
         "tsa": {
           "digest": "sha256",
@@ -3233,7 +3233,7 @@
       "overdue": false,
       "previous": {
         "day": "2026-10-09",
-        "manifest_sha256": "cf691bb0f5b95f6c05cb4c02e5f9e3c93397e9c4f726fe38a7d6cb2001176fce",
+        "manifest_sha256": "86dd24f3428ad114d2a770fda9284dd06e134cef2aa1965d471b1ea0cc52723f",
         "matches": true,
         "target": "vault",
         "token_sha256": "0000000000000000000000000000000000000000000000000000000000000007"
@@ -3261,11 +3261,11 @@
       },
       "sealed": true,
       "sealed_at": "2026-10-11T00:30:00+03:00",
-      "serial": "600595A66AF98FE",
+      "serial": "48800A930D9DD356",
       "stamped_late": false,
       "state": "sealed",
       "token": {
-        "bytes": 1204,
+        "bytes": 1205,
         "check": {
           "errors": [],
           "errors_tr": [],
@@ -3280,8 +3280,8 @@
         "path": "vault/2026/10/10/manifest-2026-10-10.json.zd",
         "policy": "2.999.5651.1",
         "provider": "mock",
-        "serial": "600595A66AF98FE",
-        "sha256": "aad8ce747b63c40ad1cf21a42450fb04c652e872c0637c0b95f5e97c7fd3ad28",
+        "serial": "48800A930D9DD356",
+        "sha256": "0bb0aefb150b8eec71448786f638dd0903bf526f40820f565716497245731304",
         "test_stamp": true,
         "tsa_cert_not_after": "2031-08-30T21:30:00Z",
         "tsa_cert_not_before": "2026-08-30T21:30:00Z",
@@ -3488,12 +3488,12 @@
       "content-disposition": "attachment; filename=\"manifest-2026-10-04.json\"",
       "content-type": "application/json"
     },
-    "sha256": "1f21069efc4a82411f2e275400c5f4d790e4e6c26a65a6ca5352b0e3df71cf0c",
+    "sha256": "2136b6331518046a8ff1818cef2008b4dcac9a88eaae1900da5d485c9b068684",
     "size": 1530,
-    "text": "{\"audit_log\":{\"entries\":0,\"last_entry_hash\":null,\"path\":\"2026/10/04/audit.jsonl.gz\",\"sha256\":\"ac73670af3abed54ac6fb4695131f4099be9fbe39d6076c5d0264a6bbdae9d83\"},\"chain_check\":null,\"clock\":{\"max_offset_us\":null,\"ntp_server\":\"time.ume.tubitak.gov.tr\",\"samples\":0,\"status\":\"test clock status\"},\"created_at\":\"2026-10-05T00:30:00.000+03:00\",\"day\":\"2026-10-04\",\"deletions\":[],\"files\":[{\"bytes\":299,\"bytes_uncompressed\":2856,\"first_received\":\"2026-10-04T00:05:00.000+03:00\",\"last_received\":\"2026-10-04T23:05:00.000+03:00\",\"lines\":24,\"path\":\"2026/10/04/core-r1.log.gz\",\"sender_ips\":[\"172.20.10.1\"],\"sha256\":\"fdd76c273361e9b8be461cc490f1f0af9592e0594c88060eecd141b5cd2686e3\",\"sha256_uncompressed\":\"bab53efdeb9c9dc6e0da596a0b3de8281bc8f3a45dafa965ab3c5d9e1e22fc01\",\"source\":\"core-r1\"},{\"bytes\":653,\"bytes_uncompressed\":13392,\"first_received\":\"2026-10-04T00:00:00.000+03:00\",\"last_received\":\"2026-10-04T23:30:00.000+03:00\",\"lines\":48,\"path\":\"2026/10/04/fortigate.log.gz\",\"sender_ips\":[\"172.31.255.1\"],\"sha256\":\"1bc3dbe49fd54aa5e91208d70a6f65317b01dec9ac08cb87f4c0d981af3390c2\",\"sha256_uncompressed\":\"19d292ec78e25a3cad7fd2e49ab0cba057411cff9ed17178eb2a4ab950575a5d\",\"source\":\"fortigate\"}],\"gaps\":[],\"previous\":null,\"schema\":\"arcilogger.manifest/1\",\"stamped_late\":false,\"system\":{\"host\":\"ARCI-SRV01\",\"name\":\"ARCILOGGER\",\"site\":\"\",\"version\":\"0.5.1\"},\"tsa\":{\"digest\":\"sha256\",\"legal_grade\":false,\"provider\":\"mock\"},\"tz\":\"Europe/Istanbul\",\"window\":{\"from\":\"2026-10-04T00:00:00+03:00\",\"partition\":\"receive_time\",\"to\":\"2026-10-05T00:00:00+03:00\"}}"
+    "text": "{\"audit_log\":{\"entries\":0,\"last_entry_hash\":null,\"path\":\"2026/10/04/audit.jsonl.gz\",\"sha256\":\"ac73670af3abed54ac6fb4695131f4099be9fbe39d6076c5d0264a6bbdae9d83\"},\"chain_check\":null,\"clock\":{\"max_offset_us\":null,\"ntp_server\":\"time.ume.tubitak.gov.tr\",\"samples\":0,\"status\":\"test clock status\"},\"created_at\":\"2026-10-05T00:30:00.000+03:00\",\"day\":\"2026-10-04\",\"deletions\":[],\"files\":[{\"bytes\":299,\"bytes_uncompressed\":2856,\"first_received\":\"2026-10-04T00:05:00.000+03:00\",\"last_received\":\"2026-10-04T23:05:00.000+03:00\",\"lines\":24,\"path\":\"2026/10/04/core-r1.log.gz\",\"sender_ips\":[\"172.20.10.1\"],\"sha256\":\"fdd76c273361e9b8be461cc490f1f0af9592e0594c88060eecd141b5cd2686e3\",\"sha256_uncompressed\":\"bab53efdeb9c9dc6e0da596a0b3de8281bc8f3a45dafa965ab3c5d9e1e22fc01\",\"source\":\"core-r1\"},{\"bytes\":653,\"bytes_uncompressed\":13392,\"first_received\":\"2026-10-04T00:00:00.000+03:00\",\"last_received\":\"2026-10-04T23:30:00.000+03:00\",\"lines\":48,\"path\":\"2026/10/04/fortigate.log.gz\",\"sender_ips\":[\"172.31.255.1\"],\"sha256\":\"1bc3dbe49fd54aa5e91208d70a6f65317b01dec9ac08cb87f4c0d981af3390c2\",\"sha256_uncompressed\":\"19d292ec78e25a3cad7fd2e49ab0cba057411cff9ed17178eb2a4ab950575a5d\",\"source\":\"fortigate\"}],\"gaps\":[],\"previous\":null,\"schema\":\"arcilogger.manifest/1\",\"stamped_late\":false,\"system\":{\"host\":\"ARCI-SRV01\",\"name\":\"ARCILOGGER\",\"site\":\"\",\"version\":\"0.5.2\"},\"tsa\":{\"digest\":\"sha256\",\"legal_grade\":false,\"provider\":\"mock\"},\"tz\":\"Europe/Istanbul\",\"window\":{\"from\":\"2026-10-04T00:00:00+03:00\",\"partition\":\"receive_time\",\"to\":\"2026-10-05T00:00:00+03:00\"}}"
   },
   "meta": {
-    "captured_at": "2026-10-13T04:01:33.144704+00:00",
+    "captured_at": "2026-10-13T04:04:20.750000+00:00",
     "clock": "2026-10-13T07:00:00+03:00",
     "info": "captured by web/scripts/capture_api_samples.py; do not edit",
     "site_day": "2026-10-09",
@@ -3505,18 +3505,18 @@
     "effective_at": null,
     "effects": [],
     "guarded": false,
-    "request_id": "d2288f61e7b3d6087cf8ce782b613b15",
-    "short_id": "d2288f61",
+    "request_id": "e235f461e05e783fb0e211d8aa2609bf",
+    "short_id": "e235f461",
     "state": "queued",
-    "status_url": "/api/v1/admin/requests/d2288f61e7b3d6087cf8ce782b613b15",
+    "status_url": "/api/v1/admin/requests/e235f461e05e783fb0e211d8aa2609bf",
     "warnings": []
   },
   "seal_now_done": {
     "changes": {},
-    "created_at": "2026-10-13T04:00:12.751842Z",
+    "created_at": "2026-10-13T04:00:40.688000Z",
     "effective_at": null,
     "error": null,
-    "id": "d2288f61e7b3d6087cf8ce782b613b15",
+    "id": "e235f461e05e783fb0e211d8aa2609bf",
     "kind": "action.seal",
     "label_en": "Done",
     "label_tr": "Tamamlandı",
@@ -3532,11 +3532,11 @@
     },
     "rolled_back": false,
     "section": null,
-    "short_id": "d2288f61",
+    "short_id": "e235f461",
     "state": "succeeded",
     "steps": [
       {
-        "at": "2026-10-13T07:00:12.861500+03:00",
+        "at": "2026-10-13T07:00:41.141000+03:00",
         "code": null,
         "message_en": null,
         "message_tr": null,
@@ -3544,7 +3544,7 @@
         "step": "received"
       },
       {
-        "at": "2026-10-13T07:00:12.863094+03:00",
+        "at": "2026-10-13T07:00:41.156000+03:00",
         "code": null,
         "message_en": null,
         "message_tr": null,
@@ -3552,7 +3552,7 @@
         "step": "dispatch"
       },
       {
-        "at": "2026-10-13T07:00:12.878444+03:00",
+        "at": "2026-10-13T07:00:41.234000+03:00",
         "code": null,
         "message_en": null,
         "message_tr": null,
@@ -3561,16 +3561,16 @@
       }
     ],
     "terminal": true,
-    "updated_at": "2026-10-13T07:00:12.907498+03:00",
+    "updated_at": "2026-10-13T07:00:41.359000+03:00",
     "version": null,
     "warnings": []
   },
   "seal_now_queued": {
     "changes": {},
-    "created_at": "2026-10-13T04:00:12.751842Z",
+    "created_at": "2026-10-13T04:00:40.688000Z",
     "effective_at": null,
     "error": null,
-    "id": "d2288f61e7b3d6087cf8ce782b613b15",
+    "id": "e235f461e05e783fb0e211d8aa2609bf",
     "kind": "action.seal",
     "label_en": "Queued",
     "label_tr": "Sırada",
@@ -3580,43 +3580,43 @@
     "result": null,
     "rolled_back": false,
     "section": null,
-    "short_id": "d2288f61",
+    "short_id": "e235f461",
     "state": "queued",
     "steps": [],
     "terminal": false,
-    "updated_at": "2026-10-13T04:00:12.751842Z",
+    "updated_at": "2026-10-13T04:00:40.688000Z",
     "version": null,
     "warnings": []
   },
   "token_file": {
-    "base64": "MIIErzADAgEAMIIEpgYJKoZIhvcNAQcCoIIElzCCBJMCAQMxDzANBglghkgBZQMEAgEFADCB5AYLKoZIhvcNAQkQAQSggdQEgdEwgc4CAQEGBYg3rBMBMDEwDQYJYIZIAWUDBAIBBQAEIB8hBp78SoJBHy4nVADF9NeQ5ObCamWmylNSsOPfcc8MAghkE5jb4TgpxhgPMjAyNjEwMDQyMTMwMDVaMAMCAQECCCG1mDXKkfyJoGWkYzBhMQswCQYDVQQGEwJUUjEkMCIGA1UECgwbQVJDSUxPR0dFUiBURVNUIC0gTk9UIFZBTElEMSwwKgYDVQQDDCNBUkNJTE9HR0VSIE1vY2sgVFNBIChURVNUIE9OTFkpIHRzYaCCAiIwggIeMIIBw6ADAgECAhQZcgFssjqA/hoXuiNN+syImUpCkTAKBggqhkjOPQQDAjBhMQswCQYDVQQGEwJUUjEkMCIGA1UECgwbQVJDSUxPR0dFUiBURVNUIC0gTk9UIFZBTElEMSwwKgYDVQQDDCNBUkNJTE9HR0VSIE1vY2sgUm9vdCBDQSAoVEVTVCBPTkxZKTAeFw0yNjA4MzAyMTMwMDBaFw0zMTA4MzAyMTMwMDBaMGExCzAJBgNVBAYTAlRSMSQwIgYDVQQKDBtBUkNJTE9HR0VSIFRFU1QgLSBOT1QgVkFMSUQxLDAqBgNVBAMMI0FSQ0lMT0dHRVIgTW9jayBUU0EgKFRFU1QgT05MWSkgdHNhMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEp/vuBYWput9Ko/j7YubNmZadYdVdOGL2fMnP8OvcI2duk72TUHNXoSq8PkAZRnqxEhxCp+p9VGW27JB2Ww+jqKNZMFcwDAYDVR0TAQH/BAIwADAOBgNVHQ8BAf8EBAMCBsAwFgYDVR0lAQH/BAwwCgYIKwYBBQUHAwgwHwYDVR0jBBgwFoAUSo/Yc6vxXVk5b2TtxkbkusZInbwwCgYIKoZIzj0EAwIDSQAwRgIhAPrqJn3b/kKk5d8sDaM7a2KRoIVuBmIdeKPqiXYcHeZVAiEAtFD/PC4KqJM+STeSQyizsRH9hWkuG582UyKYtClq+uQxggFuMIIBagIBATB5MGExCzAJBgNVBAYTAlRSMSQwIgYDVQQKDBtBUkNJTE9HR0VSIFRFU1QgLSBOT1QgVkFMSUQxLDAqBgNVBAMMI0FSQ0lMT0dHRVIgTW9jayBSb290IENBIChURVNUIE9OTFkpAhQZcgFssjqA/hoXuiNN+syImUpCkTANBglghkgBZQMEAgEFAKCBhjAaBgkqhkiG9w0BCQMxDQYLKoZIhvcNAQkQAQQwLwYJKoZIhvcNAQkEMSIEIAI+yTHVamD8urHIvr0+y5GA2WhrK3Bh3s1exO7q0RWJMDcGCyqGSIb3DQEJEAIvMSgwJjAkMCIEIMBlqiVV0phIOZtL0Np0KKpAYOvlzYUJ2iAJefdtmQWBMAoGCCqGSM49BAMCBEYwRAIgQsX4iyQqCYKxBsMWgfnFJ1Uz+RGrZ6GmZMTINTOVz68CIE2ZwNwRxU52cnpgYpijQ6RgInism5R+cip80ZD4rXIT",
+    "base64": "MIIEsTADAgEAMIIEqAYJKoZIhvcNAQcCoIIEmTCCBJUCAQMxDzANBglghkgBZQMEAgEFADCB5AYLKoZIhvcNAQkQAQSggdQEgdEwgc4CAQEGBYg3rBMBMDEwDQYJYIZIAWUDBAIBBQAEICE2tjMVGARqj/GBjO8gCLTcrJqI6q4ZANpdSFybBoaEAgh363e1UQAFNxgPMjAyNjEwMDQyMTMwMDVaMAMCAQECCEmG0I0EYrR7oGWkYzBhMQswCQYDVQQGEwJUUjEkMCIGA1UECgwbQVJDSUxPR0dFUiBURVNUIC0gTk9UIFZBTElEMSwwKgYDVQQDDCNBUkNJTE9HR0VSIE1vY2sgVFNBIChURVNUIE9OTFkpIHRzYaCCAiIwggIeMIIBw6ADAgECAhQX0AflrkNdIApJQoy1B+6xNCL0hzAKBggqhkjOPQQDAjBhMQswCQYDVQQGEwJUUjEkMCIGA1UECgwbQVJDSUxPR0dFUiBURVNUIC0gTk9UIFZBTElEMSwwKgYDVQQDDCNBUkNJTE9HR0VSIE1vY2sgUm9vdCBDQSAoVEVTVCBPTkxZKTAeFw0yNjA4MzAyMTMwMDBaFw0zMTA4MzAyMTMwMDBaMGExCzAJBgNVBAYTAlRSMSQwIgYDVQQKDBtBUkNJTE9HR0VSIFRFU1QgLSBOT1QgVkFMSUQxLDAqBgNVBAMMI0FSQ0lMT0dHRVIgTW9jayBUU0EgKFRFU1QgT05MWSkgdHNhMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAErgT4Lx7+5E7ounJvzmu+VmcHmt4iHNsz81RthrUGiazXaUxOIszs/WGvWpbw5tbBEUfpBJby8+MlOeWICGquG6NZMFcwDAYDVR0TAQH/BAIwADAOBgNVHQ8BAf8EBAMCBsAwFgYDVR0lAQH/BAwwCgYIKwYBBQUHAwgwHwYDVR0jBBgwFoAU4y72PnXY/ZtMb9RSNKRHuMmV/lAwCgYIKoZIzj0EAwIDSQAwRgIhAIPhRtmy+jBpg/42gXlLcBqt5a2lz+YlR9QKMjQhS6awAiEAywHBtmfXPvs+9N0jS7xIrMMGo+mOwCnyZVbBW8VGCzgxggFwMIIBbAIBATB5MGExCzAJBgNVBAYTAlRSMSQwIgYDVQQKDBtBUkNJTE9HR0VSIFRFU1QgLSBOT1QgVkFMSUQxLDAqBgNVBAMMI0FSQ0lMT0dHRVIgTW9jayBSb290IENBIChURVNUIE9OTFkpAhQX0AflrkNdIApJQoy1B+6xNCL0hzANBglghkgBZQMEAgEFAKCBhjAaBgkqhkiG9w0BCQMxDQYLKoZIhvcNAQkQAQQwLwYJKoZIhvcNAQkEMSIEIPfszYZMmZES6QfiH8Wsr9Afk6wsYZZ+xKn2z3x7vyN9MDcGCyqGSIb3DQEJEAIvMSgwJjAkMCIEIOGc1+9fHbK5HdWKmQxW6TbSAE4Bi1b/AHNhVUllQClSMAoGCCqGSM49BAMCBEgwRgIhAJFpWy+KD8fg0tCjOtXGzYzBSf8niU1KyVKuLVjBMZxSAiEAriwhnPYIfHbV/E/5j87NAU41cUV+6tT10eCoyX3KDGg=",
     "headers": {
       "accept-ranges": "bytes",
       "cache-control": "no-store",
       "content-disposition": "attachment; filename=\"manifest-2026-10-04.json.zd\"",
       "content-type": "application/octet-stream"
     },
-    "sha256": "8798ba9567aa8342fbf5dbca9b2cf56e6f5cd06990db2cfc31d8ddb64bba0c32",
-    "size": 1203
+    "sha256": "d1c3f8d7f7a144836d5f5655f777dcc05d809b768ee745d82f466538cecbb247",
+    "size": 1205
   },
   "verify": {
     "day": "2026-10-04",
     "deep": true,
     "details": {
-      "duration_ms": 291,
+      "duration_ms": 936,
       "gen_time": "2026-10-04T21:30:05+00:00",
       "root": "CN=ARCILOGGER Mock Root CA (TEST ONLY),O=ARCILOGGER TEST - NOT VALID,C=TR",
-      "serial": "641398DBE13829C6"
+      "serial": "77EB77B551000537"
     },
-    "duration_ms": 291,
+    "duration_ms": 936,
     "errors": [],
     "errors_tr": [],
-    "finished_at": "2026-10-13T04:00:11.179833Z",
+    "finished_at": "2026-10-13T04:00:36.484000Z",
     "message_en": "04.10.2026 verified.",
     "message_tr": "04.10.2026 günü doğrulandı.",
     "ok": true,
     "outcome": "ok",
-    "started_at": "2026-10-13T04:00:10.888461Z",
+    "started_at": "2026-10-13T04:00:35.547000Z",
     "warnings": [],
     "warnings_tr": []
   },
@@ -3624,20 +3624,20 @@
     "day": "2026-10-05",
     "deep": false,
     "details": {
-      "duration_ms": 318,
+      "duration_ms": 812,
       "gen_time": "2026-10-05T21:30:05+00:00",
       "root": "CN=ARCILOGGER Mock Root CA (TEST ONLY),O=ARCILOGGER TEST - NOT VALID,C=TR",
-      "serial": "2FBE76AF8DA80317"
+      "serial": "1F2D00DE338FD026"
     },
-    "duration_ms": 318,
+    "duration_ms": 812,
     "errors": [],
     "errors_tr": [],
-    "finished_at": "2026-10-13T04:00:11.555786Z",
+    "finished_at": "2026-10-13T04:00:37.469000Z",
     "message_en": "05.10.2026 verified.",
     "message_tr": "05.10.2026 günü doğrulandı.",
     "ok": true,
     "outcome": "ok",
-    "started_at": "2026-10-13T04:00:11.237227Z",
+    "started_at": "2026-10-13T04:00:36.656000Z",
     "warnings": [],
     "warnings_tr": []
   }
