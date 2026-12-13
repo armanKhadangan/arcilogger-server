@@ -301,10 +301,14 @@ def test_backup_and_upgrade_run_without_the_licence_code(setup: Path) -> None:
         )
     except BackupError:
         pytest.skip("pg_dump/pg_restore not installed")
+    # B-T31 is about the licence code, not the disk: the subprocess's backup checks the runner's
+    # real free space, which test_backup.py's roomy_disk cannot reach, against 10 GiB by default.
+    # The refusal itself: test_backup.py's test_refused_without_free_space.
     with setup.open("a", encoding="utf-8") as handle:
         handle.write(
             f'\n[backup]\npg_dump = "{pg_dump.as_posix()}"\n'
             f'pg_restore = "{pg_restore.as_posix()}"\n'
+            "min_free_gb = 0\n"
         )
     # A configured tool runs only from a folder the installation's policy trusts (execpolicy).
     policy = AdminPolicy(
@@ -330,8 +334,9 @@ def test_backup_and_upgrade_run_without_the_licence_code(setup: Path) -> None:
         [sys.executable, "-c", script, str(setup)], capture_output=True, timeout=300, check=False
     )
     out = completed.stdout.decode("utf-8")
-    assert completed.returncode == 0, completed.stderr.decode("utf-8", "replace")
+    err = completed.stderr.decode("utf-8", "replace")  # a failed command says why here
+    assert completed.returncode == 0, err
     lines = out.strip().splitlines()
-    assert lines[-2] == "[0, 0]", out
-    assert lines[-1] == "[]", out  # nothing of the licence code was loaded
+    assert lines[-2] == "[0, 0]", out + err
+    assert lines[-1] == "[]", out + err  # nothing of the licence code was loaded
     assert "Yedek [backup]:" in out
