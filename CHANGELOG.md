@@ -5,20 +5,64 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.2] — 2026-12-13
+
+Release version 0.5.2 (`v0.5.2`): fixes after 0.5.1, among them the live stream's close audit on a
+service stop and a security update of the web interface (react-router). Upgrading: run the new
+`ARCILOGGER-Setup-0.5.2.exe`; it upgrades in place and keeps the data and the settings.
+
 ### Fixed
 - **The live stream's close audit is written before the service releases its database
-  connections on a stop** (#328). The service disposed of its database connections first and
+  connections on a stop** (#328, #341). The service disposed of its database connections first and
   wrote each open Canlı Akış stream's `live.close` audit afterwards, on a new connection that
   nobody closed; an audit still pending when the process ended was lost. The stop now waits for
   these audits, at most 2 s, and then disposes of the connections.
-- **The web interface uses react-router 7.18.7** (#358): fixes GHSA-qhgm-jj2j-75wj and
-  GHSA-2rq8-3rm6-2w8f, rated High by the build's vulnerability scan.
 
 ### Changed
-- **The worker no longer fsyncs its status file** (#328). `state\worker-status.json` is a
+- **The worker no longer fsyncs its status file** (#328, #349). `state\worker-status.json` is a
   monitoring report, rewritten after every job; its fsync took up to half a second of the
   worker's loop on a Windows test runner. It is now replaced atomically without an fsync, as
   ingest's status file already is; after a crash it may read as missing until the next write.
+
+### Security
+- **The web interface uses react-router 7.18.7** (#358, #359): fixes GHSA-qhgm-jj2j-75wj and
+  GHSA-2rq8-3rm6-2w8f, rated High by the build's vulnerability scan.
+
+### Tests and CI
+- A flaky webhook test fixed at its cause, with no bound raised and no assertion loosened (#328):
+  the webhook test receiver does each TLS handshake in its request's own thread instead of in
+  `accept()` on its one serving thread (#342), and it also listens on `::1`, so a Windows probe of
+  `localhost` no longer loses 2 s before it connects (#344).
+- Timing tests given room on a slow Windows runner, each decided on #328:
+  - ingest's shared lock budget: the test holds the partition lock for half of a 4 s budget
+    instead of three quarters of 2 s, so a runner stall of up to 2 s no longer runs out the first
+    table's wait (#343);
+  - the CRL drip tests: a 0.25 s deadline under test instead of 1 s, under the same 3 s bound
+    (#345);
+  - the stop on a slow disk: an fsync under way at the stop is held until the test's join of the
+    runner returns, so a stop that waits for it fails on every runner; the time bound is 2 s
+    instead of 1 s (#346);
+  - the server stop with an open live stream: its bound adds the close audits' own limit of 2 s
+    (`CLOSE_AUDIT_SECONDS`, #341), 6 s instead of 4 s (#348);
+  - an archive reload's held file check: the test's hold on the check outlasts the test's own
+    waits, 215 s instead of 30 s, and a hold that still gives up fails the test by name instead
+    of showing as a second check (#328).
+- The 2 s limit on the close audits at a stop (#341) has tests of its own: an audit held past it
+  is left, the connections are released and a warning names its stream, through the application
+  (#360) and in the live hub alone, without a database (#328).
+- Two tests no longer depend on the machine they run on:
+  - the test-database helper leaves a session in a template that the test role may not end (an
+    autovacuum worker's: only a superuser may) and waits for it like any busy template, instead
+    of failing the test (#361, #362);
+  - the licence CLI test's backup run is no longer refused on a runner with less than 10 GiB of
+    free disk (#363, #364).
+- Four Windows guards now report what took their time: the server stop's phases (#338), the CRL
+  drip tests' download and deadline (#339), the partition step's lock waits (#340) and the worker
+  loop's parts in the activity guard's worst probe gap (#347). Their readings led to #341 and #349.
+
+### Upgrade note
+- In place, as before. **No database migration since 0.5.1**: `0027_rule_traffic_totals` stays
+  the latest revision, so the upgrade's migration step has nothing to do.
 
 ## [0.5.1] — 2026-11-18
 
