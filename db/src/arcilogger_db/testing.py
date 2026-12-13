@@ -162,7 +162,10 @@ class TestServer:
             ) from exc
 
     def create_database(self, name: str, *, template: str = "template0") -> None:
-        """``CREATE DATABASE`` (UTF-8, C collation); retries while the template is busy."""
+        """``CREATE DATABASE`` (UTF-8, C collation); retries while the template is busy and ends
+        the template's sessions in between. A session it may not end, of another role (e.g. an
+        autovacuum worker, which only a superuser may end), is waited out the same way (#361),
+        as :meth:`drop_database` waits."""
         options = "ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C'" if template == "template0" else ""
         statement = f'CREATE DATABASE "{name}" TEMPLATE "{template}" {options}'
         for attempt in range(8):
@@ -174,7 +177,11 @@ class TestServer:
                 busy = "being accessed by other users" in str(exc.orig)
                 if not busy or attempt == 7:
                     raise
-                self._terminate(template)
+                try:
+                    self._terminate(template)
+                except DBAPIError as denied:
+                    if "terminate" not in str(denied.orig):
+                        raise
                 time.sleep(0.1 * (attempt + 1))
 
     def drop_database(self, name: str) -> None:

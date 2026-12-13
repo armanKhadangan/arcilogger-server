@@ -1,13 +1,20 @@
-"""The test-database support itself: skip/fail rules, unique names, isolation, cleanup."""
+"""The test-database support itself: skip/fail rules, unique names, a busy template, isolation,
+cleanup."""
 
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 import sys
+import time
+from collections.abc import Iterator
+from typing import Any
 
+import psycopg
 import pytest
 from sqlalchemy import Engine, text
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from arcilogger_db import testing
 from arcilogger_db.testing import TestDatabaseError, TestServer
@@ -16,6 +23,33 @@ PLUGIN_TEST = """
 def test_needs_db(db_session):
     assert db_session is not None
 """
+#: What PostgreSQL answers while another session is in the template, and when the role may not
+#: end a session (an autovacuum worker's, for a role that is not a superuser).
+BUSY = 'source database "arci_tpl_ornek" is being accessed by other users'
+DENIED = "permission denied to terminate process"
+
+
+class BusyTemplateAdmin:
+    """Stands in for :class:`TestServer`'s admin engine: ``CREATE DATABASE`` finds the template
+    busy for its first ``busy`` attempts, and ending the sessions in it is always refused."""
+
+    def __init__(self, busy: int) -> None:
+        self.busy = busy
+        self.statements: list[str] = []
+
+    @contextlib.contextmanager
+    def connect(self) -> Iterator[BusyTemplateAdmin]:
+        yield self
+
+    def execute(self, statement: Any, parameters: Any = None) -> None:
+        sql = str(statement)
+        if "pg_terminate_backend" in sql:
+            self.statements.append("terminate")
+            raise ProgrammingError(sql, parameters, psycopg.errors.InsufficientPrivilege(DENIED))
+        self.statements.append("create")
+        if self.busy:
+            self.busy -= 1
+            raise OperationalError(sql, parameters, psycopg.errors.ObjectInUse(BUSY))
 
 
 def test_environment_switches(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -73,6 +107,32 @@ def test_names_are_unique_and_recognisable() -> None:
     assert len(names) == 50
     assert all(testing._NAME.match(name) for name in names)
     assert all(len(name) <= 63 for name in names)
+
+
+def test_a_busy_template_is_waited_out_when_its_sessions_cannot_be_ended(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``CREATE DATABASE … TEMPLATE`` fails while another session is in the template, and the
+    helper ends the template's sessions between its attempts. A session the test role may not
+    end, such as an autovacuum worker, no longer fails the copy (#361): it is waited out like a
+    busy template, as ``drop_database`` waits. The attempts and their back-off are unchanged,
+    and a template still busy at the last attempt still fails."""
+    slept: list[float] = []
+    monkeypatch.setattr(time, "sleep", slept.append)
+    server = TestServer("postgresql://arci_test:arci_test@127.0.0.1:1/postgres")
+    admin = BusyTemplateAdmin(busy=2)
+    monkeypatch.setattr(server, "_admin", admin)
+    server.create_database("arci_t_ornek", template="arci_tpl_ornek")
+    assert admin.statements == ["create", "terminate", "create", "terminate", "create"]
+    assert slept == pytest.approx([0.1, 0.2])
+
+    slept.clear()
+    admin = BusyTemplateAdmin(busy=8)
+    monkeypatch.setattr(server, "_admin", admin)
+    with pytest.raises(OperationalError, match="being accessed by other users"):
+        server.create_database("arci_t_ornek", template="arci_tpl_ornek")
+    assert admin.statements == ["create", "terminate"] * 7 + ["create"]
+    assert slept == pytest.approx([0.1 * attempt for attempt in range(1, 8)])
 
 
 def test_each_test_gets_its_own_database(db_engine: Engine, pg_template: str) -> None:
