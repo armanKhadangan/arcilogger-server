@@ -707,6 +707,8 @@ bir paydır; ayar değildir.
 | Backup | Her gün 01:40 | `state\backup\last.json` içindeki `finished`; `ok` değeri `true` değilse "Başarısız" (`backup_failed`) | 26 saat | `[backup] enabled = false` |
 | Requests | Olayla ve 5 dakikada bir | ArciApi `state\requests` klasörünü okuyamaz → "İzlenemiyor" | — | — |
 | ApplySystem | Olayla ve 5 dakikada bir | `admin\system\status.json` içindeki `at` | 15 dakika | tarayıcıdan yönetim kapalı |
+| Renew | Her gün 02:30 | `state\renewal\renewal.json` içindeki `last_run.at` (bir güncellemeden sonra ilk sayılan çalışmaya kadar önceki sürümün `state\renewal.json` dosyası); `last_run.outcome` `failed` ya da `refused` ise "Başarısız" (`renew_failed`, `renew_refused`) | 26 saat | — |
+| CrlFetch | Her gün 00:30 | `state\crl\index.json`: listelerin en yeni `fetched_at` değeri ya da başarısızlıklarının en yeni `at` değeri; dizin hiçbir başarısızlık ve `run_failure` kaydetmiyorsa yazılma zamanı; `run_failure` varsa "Başarısız" (`stored_file_unreadable`), dizin okunamıyorsa da (`index_unreadable`) | 26 saat | — |
 
 Doğrulama görevlerinin dosya adları komutun kendisinden gelir: `verify --last 2` `last-last-2.json`,
 `verify --last 90` `last-last-90.json` yazar; zincirde istenenden az mühürlü gün varsa ad doğrulanan

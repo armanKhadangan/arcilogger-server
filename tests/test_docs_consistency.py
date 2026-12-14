@@ -2371,6 +2371,23 @@ def test_operations_manual_lists_every_scheduled_task_with_its_time(name: str) -
     assert [task for task, start in starts.items() if start and start not in rows[task]] == []
 
 
+@pytest.mark.parametrize(
+    ("name", "heading"),
+    [("UYUM-DURUMU.md", "### 4.6 Zamanlanmış görevler"), ("COMPLIANCE-STATUS.md", "### 4.6 ")],
+)
+def test_compliance_guide_has_a_row_for_every_scheduled_task(name: str, heading: str) -> None:
+    """Section 4.6 promises a row for every task of deploy/windows/tasks, as the Sistem page shows
+    one (api system_health); each row names the task's start time."""
+    starts = _task_starts()
+    rows = {
+        match.group(1): line
+        for line in _section(_doc(name), heading, "### 4.7").splitlines()
+        if (match := re.match(r"\| ([A-Za-z]+) \|", line))
+    }
+    assert sorted(set(starts) - set(rows)) == []
+    assert [task for task, start in starts.items() if start and start not in rows[task]] == []
+
+
 #: Where the alerts are explained, per manual: section 8 names each code and links there.
 ALERT_GUIDES: Final = {"ISLETIM.md": "UYARILAR.md", "OPERATIONS.md": "ALERTS.md"}
 
