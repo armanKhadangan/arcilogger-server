@@ -60,6 +60,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   "later" link to it, and the bundle requires it. Shipped guides lose their stage labels (MVP,
   milestones), relative links in the design contracts resolve, and the Kamu SM guide describes
   the certificate renewal task that exists.
+- **The compliance guide's task table and the First steps alert table are complete.**
+  UYUM-DURUMU/COMPLIANCE-STATUS section 4.6 lists the certificate renewal (`Renew`) and the
+  revocation-list download (`CrlFetch`) with the other eleven scheduled tasks, and
+  ILK-ADIMLAR/FIRST-STEPS section 9 explains `R20-backup` in one row, the worker's 36-hour and
+  48-hour checks included.
 
 ## [0.5.2] — 2026-12-13
 
