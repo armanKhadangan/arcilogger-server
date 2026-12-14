@@ -262,6 +262,21 @@ def test_the_time_budget_leaves_days_for_the_next_run(
     assert report.details()["more"] is True
 
 
+def test_a_used_up_budget_rebuilds_nothing_even_before_the_clock_ticks(
+    db_engine: Engine, db_session: Session, site: GoldenSite, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows' monotonic clock moves in steps of about 15.6 ms: a run can find no time elapsed
+    at all. A budget of zero is used up all the same (CI run 49184816062 rebuilt one day)."""
+    set_setting(db_session, "usage.active_bytes_threshold", 1000, updated_by="test")
+    db_session.commit()
+    monkeypatch.setattr("arcilogger_worker.usage.jobs.time.monotonic", lambda: 1000.0)
+    report = reattribute(session_factory(db_engine), now=NOW, budget=timedelta(0))
+    assert (report.days, report.skipped) == ([], [DAY.isoformat(), NEXT.isoformat()])
+    rebuilt = reattribute(session_factory(db_engine), now=NOW, budget=timedelta(seconds=1))
+    assert list(rebuilt.reasons) == [DAY.isoformat(), NEXT.isoformat()]
+    assert not rebuilt.more
+
+
 def test_today_and_yesterday_jobs(db_engine: Engine, db_session: Session, site: GoldenSite) -> None:
     sessions = session_factory(db_engine)
     today = refresh_today(sessions, now=tr(DAY, 12))
