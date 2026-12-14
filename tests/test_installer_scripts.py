@@ -52,6 +52,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from uvicorn.middleware.proxy_headers import _TrustedHosts  # what ArciApi trusts (cli.py)
 
+from arcilogger_api.compliance.cards import last_maintenance
 from arcilogger_core import cli, sealedfile, timeutil
 from arcilogger_core.admin.contract import (
     AdminPolicy,
@@ -65,6 +66,7 @@ from arcilogger_core.admin.contract import (
 )
 from arcilogger_core.config import TURKTRUST_ROOT_FINGERPRINTS, ApiConfig, load_config
 from arcilogger_core.fsutil import atomic_write_bytes
+from arcilogger_core.layout import Layout
 from arcilogger_core.rawlog import format_line
 from arcilogger_core.secretstore import KAMUSM_CUSTOMER, KAMUSM_PASSWORD, SecretStore
 from arcilogger_core.selftest import ROWS as SELFTEST_ROWS
@@ -7027,6 +7029,11 @@ if ($uninstall) {
 [void](New-Item -ItemType Directory -Path (Join-Path $programData 'install') -Force)
 Write-Text (Join-Path $dataRoot 'vault/sealed.log.gz') 'evidence'
 Write-Text (Join-Path $programData 'install/state.json') '{"database_provisioned": true}'
+if ($Scenario -eq 'maintenance-unwritable') {
+    # A folder where the record of the collector's stops would be: it cannot be written.
+    $unwritable = Join-Path $dataRoot 'state/collector-maintenance.jsonl'
+    [void](New-Item -ItemType Directory -Path $unwritable -Force)
+}
 if ($Scenario -eq 'health-port') {
     $toml = "[api]`nhost = `"0.0.0.0`"`nport = 18641`n"
     Write-Text (Join-Path $programData 'arcilogger.toml') $toml
@@ -7224,6 +7231,19 @@ function Start-Service {
         throw 'simulated: ArciApi did not start'
     }
     $sim.services[$Name].status = 'Running'
+    # The collector writes listening_since once its sockets are bound: the installer records it
+    # as the end of the stop (state\collector-maintenance.jsonl). collector-silent: a collector
+    # that never writes its status file (one that cannot bind its port).
+    if ($Name -eq 'ArciCollector' -and $Scenario -ne 'collector-silent') {
+        $invariant = [System.Globalization.CultureInfo]::InvariantCulture
+        $now = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(3))
+        $status = '{{"started_at": "{0}", "listening_since": "{1}"}}' -f `
+            $now.ToString('yyyy-MM-ddTHH:mm:sszzz', $invariant), `
+            $now.ToString('yyyy-MM-ddTHH:mm:ss.ffffffzzz', $invariant)
+        $statusPath = Join-Path $dataRoot 'state/collector-status.json'
+        [void](New-Item -ItemType Directory -Path (Split-Path -Parent $statusPath) -Force)
+        Write-Text $statusPath $status
+    }
 }
 function Get-ScheduledTask {
     param([string]$TaskPath, [string]$TaskName, $ErrorAction)
@@ -8051,6 +8071,120 @@ def test_repair_failure_brings_the_services_back(engine: str, tmp_path: Path) ->
     # The repair wrote the service definitions again, after the old registrations went.
     calls = report["calls"]
     assert calls.index("service-definitions") > calls.index("exe sc.exe delete ArciWeb")
+
+
+# --- the collector's stops (sales-readiness audit C5) ---------------------------------------------
+
+
+def _sim_data(tmp_path: Path) -> Path:
+    """The simulated data root (``$dataRoot`` of the harness)."""
+    return tmp_path / "sim" / "data" / "ARCILOGGER"
+
+
+def _maintenance_lines(tmp_path: Path) -> list[dict[str, Any]]:
+    """The lines the simulated run appended to ``state/collector-maintenance.jsonl``."""
+    path = Layout(_sim_data(tmp_path)).collector_maintenance
+    if not path.exists():
+        return []
+    raw = path.read_bytes()
+    assert not raw.startswith(b"\xef\xbb\xbf"), "UTF-8 without a byte order mark"
+    assert b"\r" not in raw, "one LF-terminated line per event"
+    assert raw.endswith(b"\n"), "one LF-terminated line per event"
+    return [json.loads(line) for line in raw.splitlines()]
+
+
+def _listening_since(tmp_path: Path) -> datetime:
+    status = json.loads(Layout(_sim_data(tmp_path)).collector_status.read_text(encoding="utf-8"))
+    return datetime.fromisoformat(status["listening_since"])
+
+
+@pytest.mark.parametrize(
+    ("scenario", "operation", "versions", "exit_code", "stops"),
+    [
+        ("success", "upgrade", ("1.0.0", "2.0.0"), None, 1),
+        # Failed before the collector ran again: the previous version is swapped back.
+        ("program-files", "upgrade", ("1.0.0", "2.0.0"), 3, 1),
+        # Failed after it ran again: the swap back stops it once more.
+        ("migration", "upgrade", ("1.0.0", "2.0.0"), 3, 2),
+        # The folder could not be moved: the services stopped and came back.
+        ("move", "upgrade", ("1.0.0", "2.0.0"), 3, 1),
+        # Failed after the collector ran again, nothing to swap: it keeps running.
+        ("repair", "repair", ("1.0.0", "1.0.0"), 3, 1),
+        ("rollback", "rollback", ("1.0.0", "0.9.0"), None, 1),
+    ],
+)
+def test_upgrade_repair_and_rollback_record_the_collectors_stop_and_start(
+    engine: str,
+    tmp_path: Path,
+    scenario: str,
+    operation: str,
+    versions: tuple[str, str],
+    exit_code: int | None,
+    stops: int,
+) -> None:
+    """Every upgrade, repair and rollback stops the collector while the program files and the
+    rights are replaced: UDP syslog sent meanwhile is lost. The installer appends the stop
+    request (before Stop-Service) and the moment the collector listens again (its own
+    ``listening_since``) to the data root's ``state/collector-maintenance.jsonl``, also when
+    the run fails and puts the previous state back; Uyum Durumu shows the newest run."""
+    report = simulate(engine, tmp_path, scenario)
+    assert report["exit"] == exit_code, report["message"]
+    assert "ArciCollector" in _running(report)
+    lines = _maintenance_lines(tmp_path)
+    assert [line["event"] for line in lines] == ["stop", "start"] * stops, lines
+    assert len({line["run"] for line in lines}) == 1
+    for line in lines:
+        assert line["schema"] == 1
+        assert line["operation"] == operation
+        assert (line["from_version"], line["to_version"]) == versions
+        assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", line["at"]), line
+    times = [datetime.fromisoformat(line["at"]) for line in lines]
+    assert times == sorted(times)
+    assert {line["source"] for line in lines[1::2]} == {"collector"}
+    # The collector's own clock, to the millisecond: the end of the gap, not the service start.
+    assert abs(times[-1] - _listening_since(tmp_path)) < timedelta(milliseconds=1)
+    # What the page reads of it (the API's reader of the installer's lines).
+    run = last_maintenance(Layout(_sim_data(tmp_path)))
+    assert run is not None
+    assert (run.operation, run.from_version, run.to_version) == (operation, *versions)
+    pairs = list(zip(times[::2], times[1::2], strict=True))
+    assert [(stop.stopped, stop.started) for stop in run.stops] == pairs
+
+
+@pytest.mark.parametrize("scenario", ["uninstall", "tasks-busy"])
+def test_no_collector_stop_is_recorded_outside_an_upgrade_repair_or_rollback(
+    engine: str, tmp_path: Path, scenario: str
+) -> None:
+    """A removal is no maintenance, and an upgrade that stopped before the services (a sealing
+    run that did not finish in time) stopped no collector: nothing is recorded."""
+    simulate(engine, tmp_path, scenario)
+    assert _maintenance_lines(tmp_path) == []
+
+
+def test_a_collector_that_does_not_report_listening_leaves_its_stop_open(
+    engine: str, tmp_path: Path
+) -> None:
+    """A collector that writes no ``listening_since`` in time (one that cannot bind its port):
+    the installer waits for it a bounded time, then leaves the stop open with a warning, as an
+    installer that was cut off leaves it, instead of inventing its end."""
+    report = simulate(engine, tmp_path, "collector-silent")
+    assert report["exit"] is None, report["message"]
+    lines = _maintenance_lines(tmp_path)
+    assert [line["event"] for line in lines] == ["stop"]
+    warnings = [w for w in report["health"]["warnings"] if w.startswith("ArciCollector")]
+    assert any("[ArciCollector runs but did not report that it listens" in w for w in warnings)
+    run = last_maintenance(Layout(_sim_data(tmp_path)))
+    assert run is not None
+    assert [stop.started for stop in run.stops] == [None]
+
+
+def test_an_unwritable_record_never_stops_the_upgrade(engine: str, tmp_path: Path) -> None:
+    report = simulate(engine, tmp_path, "maintenance-unwritable")
+    assert report["exit"] is None, report["message"]
+    assert _running(report) == NEW_SERVICES
+    warnings = [w for w in report["health"]["warnings"] if "collector-maintenance.jsonl" in w]
+    assert warnings, report["health"]["warnings"]
+    assert "[the collector's stop could not be recorded]" in warnings[0]
 
 
 def test_rollback_that_cannot_swap_keeps_the_current_version(engine: str, tmp_path: Path) -> None:
@@ -12137,6 +12271,68 @@ def _wait_for_marker(spool: Path, marker: bytes, seconds: int = 60) -> bool:
     return False
 
 
+@contextlib.contextmanager
+def _udp_ticker(label: str, every: float = 0.05) -> Iterator[dict[int, datetime]]:
+    """A sender of the source ``local`` that sends ``<134>arcilogger-gap-<label>-<n>.`` every
+    ``every`` seconds while the block runs: the send time of each ``n`` (a datagram the stopped
+    collector could not take is lost; a send error of Windows' ICMP answer counts as sent)."""
+    sent: dict[int, datetime] = {}
+    done = threading.Event()
+
+    def send() -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            n = 0
+            while not done.is_set():
+                sent[n] = datetime.now(UTC)
+                with contextlib.suppress(OSError):
+                    sock.sendto(f"<134>arcilogger-gap-{label}-{n}.".encode(), ("127.0.0.1", 514))
+                n += 1
+                done.wait(every)
+
+    thread = threading.Thread(target=send, daemon=True)
+    thread.start()
+    try:
+        yield sent
+    finally:
+        done.set()
+        thread.join(30)
+
+
+def _e2e_check_gap(
+    data: Path,
+    label: str,
+    sent: dict[int, datetime],
+    operation: str,
+    last: Callable[[], str],
+) -> None:
+    """The real gap of an installer run (sales-readiness audit C5): the run's record in
+    ``state/collector-maintenance.jsonl`` names the operation and closes every stop, and each
+    datagram the ticker lost was sent inside a recorded stop (0.5 s for the collector's read
+    loop at the edges). Prints the measured gap."""
+    run = last_maintenance(Layout(data))
+    assert run is not None, last()
+    assert run.operation == operation, (run, last())
+    assert run.stops, (run, last())
+    assert all(stop.started is not None for stop in run.stops), (run, last())
+    spool = data / "spool" / "local"
+    final = f"arcilogger-gap-{label}-{max(sent)}.".encode()
+    assert _wait_for_marker(spool, final), last()
+    raw = b"".join(file.read_bytes() for file in spool.glob("*.log"))
+    lost = [n for n in sorted(sent) if f"arcilogger-gap-{label}-{n}.".encode() not in raw]
+    edge = timedelta(seconds=0.5)
+    windows = [(stop.stopped - edge, (stop.started or stop.stopped) + edge) for stop in run.stops]
+    outside = [n for n in lost if not any(a <= sent[n] <= b for a, b in windows)]
+    lengths = [(stop.started or stop.stopped) - stop.stopped for stop in run.stops]
+    recorded = sum(lengths, timedelta())
+    print(
+        f"C5 {label}: {len(run.stops)} stop(s), {recorded.total_seconds():.3f} s recorded; "
+        f"{len(lost)} of {len(sent)} datagrams lost; outside a recorded stop: {outside}",
+        flush=True,
+    )
+    assert lost, ("the collector was stopped: some datagrams must be lost", run, last())
+    assert outside == [], (outside, run, last())
+
+
 def test_a_failed_end_to_end_check_prints_the_server_side(tmp_path: Path) -> None:
     """The real installation's 500 of ``GET /admin/config`` came with no server-side cause in
     the CI log: a failed check now prints the last 200 lines of each service log (the API's
@@ -12523,10 +12719,14 @@ def test_real_install_upgrade_rollback_and_uninstall(tmp_path: Path) -> None:
             cookie = _e2e_database_checks(powershell, tmp_path, data, program_data, marker, last)
             _e2e_browser_administration(powershell, tmp_path, data, program_data, cookie, last)
 
-        # 2. Upgrade to another bundle: the previous version is kept.
+        # 2. Upgrade to another bundle: the previous version is kept. The collector stops while
+        #    the program files and the rights are replaced: a sender of 20 datagrams a second
+        #    measures the gap, which the record of the collector's stops must hold (C5).
         second = _bundle_variant(first, tmp_path / "second", "second")
-        result = run(second, "Upgrade")
+        with _udp_ticker("upgrade") as ticks:
+            result = run(second, "Upgrade")
         assert result.returncode in (0, 1), last()
+        _e2e_check_gap(data, "upgrade", ticks, "upgrade", last)
         assert "[remembered]" in check("server-address")["text"], last()
         assert fingerprint() == sha256_bytes((second / "SHA256SUMS").read_bytes()), last()
         previous = json.loads(
@@ -12563,8 +12763,10 @@ def test_real_install_upgrade_rollback_and_uninstall(tmp_path: Path) -> None:
         )
         assert compiled.returncode == 0, compiled.stdout + compiled.stderr
         module.unlink()
-        result = run(second, "Rollback")
+        with _udp_ticker("rollback") as ticks:
+            result = run(second, "Rollback")
         assert result.returncode in (0, 1), last()
+        _e2e_check_gap(data, "rollback", ticks, "rollback", last)
         assert fingerprint() == first_fingerprint, last()
         assert siblings("rolled-back-"), last()
         warnings = [str(warning) for warning in plans[-1].get("warnings", [])]
@@ -12607,10 +12809,12 @@ def test_real_install_upgrade_rollback_and_uninstall(tmp_path: Path) -> None:
         assert sealing.returncode == 0, sealing.stdout + sealing.stderr
         assert read_json(out)["last_result"] == 0, (read_json(out), last())
 
-        # 4. A broken upgrade puts the running version back by itself.
+        # 4. A broken upgrade puts the running version back by itself; its stops are recorded.
         third = _bundle_variant(first, tmp_path / "third", "third", broken=True)
-        result = run(third, "Upgrade")
+        with _udp_ticker("failed-upgrade") as ticks:
+            result = run(third, "Upgrade")
         assert result.returncode == 3, last()
+        _e2e_check_gap(data, "failed-upgrade", ticks, "upgrade", last)
         assert fingerprint() == first_fingerprint, last()
         assert siblings("failed-"), last()
         assert not Path(f"{program}.previous").exists(), last()

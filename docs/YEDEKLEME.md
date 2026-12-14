@@ -22,7 +22,7 @@ $db     = "$arci\arcilogger-db.exe"
 |---|---|---|
 | Veritabanı: kullanıcılar ve roller, 5651 sorguları ve talep bilgileri, saklanan rapor ve kanıt paketi kayıtları, değiştirilen ayarlar, kişiler, cihaz adları ve notları, uyarı durumları, aydınlatma metni onayları, denetim kaydı, ayrıştırılmış log satırları | PostgreSQL (`D:\ARCILOGGER\db`) | **Her gece 01:40**, `D:\ARCILOGGER\backups\scheduled\` (bu belge) |
 | Yükseltme öncesi veritabanı yedeği | `D:\ARCILOGGER\backups\db\` | Kurulum programı, her yükseltmeden önce; kendiliğinden silinmez |
-| Ham loglar ve kasa (mühürlü günler) | `D:\ARCILOGGER\spool`, `D:\ARCILOGGER\vault` | Kanıt dosyalarıdır, veritabanı yedeğine **girmez**; ikinci kopyası replikadır (`[replica]`, ör. bir NAS'ta WORM klasörü; varsayılan olarak kapalı, [ILK-ADIMLAR.md](ILK-ADIMLAR.md) bölüm 10) |
+| Ham loglar ve kasa (mühürlü günler) | `D:\ARCILOGGER\spool`, `D:\ARCILOGGER\vault` | Kanıt dosyalarıdır, veritabanı yedeğine **girmez**; ikinci kopyası replikadır (`[replica]`, ör. bir NAS'ta WORM klasörü; varsayılan olarak kapalı, [ILK-ADIMLAR.md](ILK-ADIMLAR.md) bölüm 10); replika günlerle birlikte imha tutanaklarını ve yenileme kayıtlarını da taşır (bölüm 5) |
 | Kanıt paketleri, saklanan resmi raporlar (PDF) | `D:\ARCILOGGER\exports` | Yedeğe girmez (paketler 30 gün tutulur; raporlar silinmez) |
 | `secret.key`, `secrets.json`, `arcilogger.toml`, Caddy CA (`caddy\`), `kamusm-roots`, Zamane | `C:\ProgramData\ARCILOGGER` | Yedeğe girmez: **elle, bir kez, ayrı** bir ortama (bölüm 3) |
 
@@ -349,6 +349,32 @@ klasörünü de aynı yere kopyalayın — kurulum programı var olan anahtarı 
 ona geçirin. Bu sıra **sahada doğrulanacaktır**; ilk tatbikatta deneyin. Eski sunucu hâlâ
 çalışırken yapılan planlı bir sunucu değişikliği ve Windows 11'den Windows Server'a geçiş için
 ek notlar: [ISLETIM.md](ISLETIM.md) bölüm 9 ve 10.
+
+**Replikadan ne geri gelir?** Replika aldığı her mühürlü günü (`<YYYY>\<AA>\<GG>`), saklama
+görevinin imha tutanaklarını zaman damgalarıyla (`deletions\*-imha.json`, `….zd`), yenileme
+kayıtlarını damgalarıyla (`renewals\*.json`, `….zd`) ve — replika, saklama görevi gün sildikten
+sonra açıldıysa — en eski gününün bağlandığı zincir çapasını (`deletions\chain-anchor.json`)
+tutar. Replika görevi kayıtları her saat günlerin kurallarıyla kopyalar: önce geçici adla, SHA-256
+denetlenerek; replikadaki farklı bir dosyanın üzerine hiç yazılmaz, her sorun bir kez `R20-replica`
+uyarısı açar. Bu sürümden önceki bir sürümün replikası yalnızca gün klasörlerini tutar; eksik
+kayıtlar görevin bir sonraki çalışmasında eklenir, replikada var olan hiçbir şey değişmez. Kasayı
+geri getirirken `.arcilogger-staging` klasörü (yarım kopyalar) dışındaki her şeyi
+`D:\ARCILOGGER\vault` klasörüne kopyalayın ve zinciri denetleyin: `& $core verify --all`.
+Mühürlemenin işaret dosyaları (`deletions\*-imha.sealed`) replikaya kopyalanmaz: geri getirilen
+kasada mühürlenen ilk günün manifesti geri gelen imha tutanaklarını yeniden listeler; bu
+beklenen bir durumdur.
+
+**Silinmiş günler geri gelir.** Saklama görevi yalnızca sunucudaki kasadan siler; replikada
+hiçbir şey silinmez (WORM bir paylaşımda silinemez de). O günleri tutan bir replikadan geri
+getirilen kasa onları, onları listeleyen imha tutanaklarıyla birlikte yeniden içerir; ARCILOGGER
+onları mühürlü gün olarak gösterir ve doğrular. Saklama açıksa (`[retention] enabled`) Saklama
+görevinin bir sonraki çalışması onları geri gelen tutanaklara göre, en eski tutanaktan başlayarak
+ve yarım kalmış bir çalışmayı tamamlar gibi yeniden siler: yeni imha tutanağı yazılmaz, zincir
+çapası ilerler, her tutanak için bilgi düzeyinde bir `R20-retention` uyarısı düşer. Saklama
+kapalıysa günler, açılana kadar kasada kalır. Replikadaki kopyalar her durumda kalır. İmhası
+kayıtlı günlerin bir kez yazılabilen (WORM) bir replikada tutulmaya devam etmesinin KVKK'nın imha
+yükümlülükleri karşısındaki durumu sahibin ve hukuk danışmanının sorusudur; ARCILOGGER bunu karara
+bağlamaz ve replikada hiçbir şey silmez.
 
 ## 6. Geri yükleme tatbikatı (üç ayda bir)
 

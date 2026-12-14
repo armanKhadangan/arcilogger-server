@@ -29,6 +29,11 @@ A maintenance task fsyncs the spool every ``fsync_interval_seconds``, closes the
 finished days after midnight and writes ``state/collector-status.json`` for the dashboard and
 the "log source silent" rule.
 
+The status file's ``listening_since`` is the moment the sockets were bound. UDP sent before it
+(and after the previous process closed its socket) is lost: the installer records each stop and
+this start of an upgrade, repair or rollback in ``state/collector-maintenance.jsonl``, which
+Uyum Durumu shows (card 1).
+
 The collector is never restarted for a configuration change (ADR-0014): the same task watches
 ``arcilogger.toml`` (:class:`~arcilogger_core.configwatch.ConfigWatcher`) and takes a changed
 ``[[sources]]`` within a few seconds, between two messages (one event loop, no lock). A file
@@ -124,6 +129,10 @@ class WriteOutage:
 @dataclass
 class CollectorStats:
     started_at: datetime
+    #: When the sockets were bound (:meth:`Collector.start`), on the ARCILOGGER clock to the
+    #: microsecond: the end of a stop. The installer records it after each start of an
+    #: upgrade, repair or rollback (``state/collector-maintenance.jsonl``, Uyum Durumu card 1).
+    listening_since: datetime | None = None
     sources: dict[str, SourceStats] = field(default_factory=dict)
     dropped_unknown: dict[str, int] = field(default_factory=dict)
     #: Messages over a transport the source does not allow, per sender address.
@@ -154,6 +163,9 @@ class CollectorStats:
     def as_json(self) -> dict[str, Any]:
         return {
             "started_at": isoformat_site(self.started_at, "seconds"),
+            "listening_since": (
+                isoformat_site(self.listening_since) if self.listening_since else None
+            ),
             "updated_at": isoformat_site(utc_now(), "seconds"),
             "version": __version__,
             "sources": {
@@ -469,6 +481,9 @@ class Collector:
             self._tcp = await loop.create_server(
                 lambda: _TcpProtocol(self), host=settings.bind, port=settings.tcp_port
             )
+        # The real clock, not the receive path's (a test clock counts its calls): from here on
+        # a datagram is received, before it was lost.
+        self.stats.listening_since = utc_now()
         self._maintenance = asyncio.create_task(self._maintain())
         log.info(
             "collector %s listening (udp=%s tcp=%s)",

@@ -995,3 +995,19 @@ to the normal site: `port-scan` (R01), `external-scan` (R02), `brute-force` (R03
   (`api/tests/test_system_health.py::test_a_worker_status_a_crash_left_empty_or_half_reads_as_missing`),
   and the next turn writes it again. 5651 asks nothing of the file. The collector's status write
   stays as it is, still unmeasured.
+
+### C5 (sales-readiness audit: the raw-log gap of an upgrade, 2026-12-13)
+
+- **Card 1 gets a fifth fact, `maintenance`** ("Son bakım kesintisi" / "Last maintenance gap";
+  Wave 4 contract 2.3.3 lists four). Every upgrade, repair and rollback stops the collector while
+  the program files and the rights are replaced, and UDP sent meanwhile is lost. The installer
+  appends each stop request (right before `Stop-Service ArciCollector`) and the collector's own
+  `listening_since` after the start to `<data root>\state\collector-maintenance.jsonl` (schema 1,
+  one line per `stop` / `start`, UTC with milliseconds, a `run` id per installer run; written as
+  it happens, so a failed run that swaps back or a run that is cut off keeps its lines). The fact
+  shows the newest run ("—" without one, an open stop as "…" with the reason, "kayıt okunamadı"
+  for an unreadable file); it never changes the card's tone or reason. Only the installer's three
+  modes write the file: a crash, a power cut or a restart by hand is never shown as maintenance.
+  A collector that does not report `listening_since` within 30 s of its start leaves the stop
+  open with a warning. The collector's status file gains `listening_since` (microseconds, site
+  time); the API response models are unchanged (one more element in `facts`).

@@ -1275,6 +1275,26 @@ powershell -ExecutionPolicy Bypass -File .\installer\Install-Arcilogger.ps1 -Upg
 powershell -ExecutionPolicy Bypass -File .\installer\Install-Arcilogger.ps1 -Upgrade
 ```
 
+**The collector's stop is recorded.** Every upgrade, repair (running the installed bundle again)
+and rollback appends the moment right before it stops the collector and the moment the collector
+listens again (on the collector's own clock: `listening_since` in `state\collector-status.json`)
+to `state\collector-maintenance.jsonl` in the data folder as they happen. A run that fails and
+puts the previous version back, or one that is cut off, keeps what it wrote. On the **Uyum
+Durumu** page card 1 shows the newest run in its **Son bakım kesintisi** (last maintenance gap)
+line, e.g. "Upgrade (0.5.1 → 0.5.2, 12.10.2026): the collector was stopped 06:12:04–06:12:13
+(9 s); UDP logs sent meanwhile were not received." ([COMPLIANCE-STATUS.md](COMPLIANCE-STATUS.md)
+section 2.1). A crash, a power cut or a restart of the service by hand is not written there. What
+this gap means legally is for your legal counsel to assess; the product keeps it short and
+visible.
+
+**TCP to make the gap smaller.** Set the sources that support TCP (the FortiGate, the core router)
+to send over TCP 514 and write `transport = "tcp"` for that source in `arcilogger.toml`
+([DEVICE-SETUP.md](DEVICE-SETUP.md) section 1.1; the same setting also drops forged UDP lines).
+While the collector is stopped the TCP connection breaks and the device connects again. Whether it
+keeps the messages it produced meanwhile and sends them later depends on the device's syslog
+implementation: **verify on site** (look at the source's record gap on the Kaynaklar page after a
+trial upgrade). For sources that send UDP, only the maintenance window makes the gap smaller.
+
 **Upgrade time to 0.5.0:** the 0.5.0 upgrade builds a receive-time index on `fg_traffic`,
 `fg_dns`, `fg_web` and `fg_app` (`0026_rules_time_received`). On plain PostgreSQL it takes about
 7 seconds and about 0.2 GB of extra disk per 10 million rows in these four tables. On TimescaleDB

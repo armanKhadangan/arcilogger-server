@@ -1386,6 +1386,27 @@ değilse tarayıcı bir sertifika uyarısı gösterir (bölüm 8).
    powershell -ExecutionPolicy Bypass -File .\installer\Install-Arcilogger.ps1 -Upgrade
    ```
 
+   **Toplayıcının durduğu süre kaydedilir.** Her yükseltme, onarım (kurulu paketi yeniden
+   çalıştırma) ve geri alma, toplayıcıyı durdurmadan hemen önceki anı ve toplayıcının yeniden
+   dinlemeye başladığı anı (toplayıcının kendi saatiyle: `state\collector-status.json` içindeki
+   `listening_since`) o anda veri klasöründeki `state\collector-maintenance.jsonl` dosyasına
+   ekler. Başarısız olup önceki sürümü geri getiren ya da yarıda kesilen bir çalıştırma da
+   yazdığını bırakır. **Uyum Durumu** sayfasında kart 1 en yeni işlemi **Son bakım kesintisi**
+   satırında gösterir, örneğin "Yükseltme (0.5.1 → 0.5.2, 12.10.2026): toplayıcı
+   06:12:04–06:12:13 arasında durdu (9 sn); bu sürede UDP ile gönderilen loglar alınamadı."
+   ([UYUM-DURUMU.md](UYUM-DURUMU.md) bölüm 2.1). Çökme, elektrik kesintisi ya da hizmetin elle
+   yeniden başlatılması bu dosyaya yazılmaz. Bu boşluğun hukuki anlamını hukuk müşavirinizle
+   değerlendirin; ürün boşluğu kısa ve görünür tutar.
+
+   **Boşluğu küçültmek için TCP.** TCP destekleyen kaynakları (FortiGate, ana yönlendirici)
+   TCP 514 ile gönderecek biçimde ayarlayın ve `arcilogger.toml` içinde o kaynağa
+   `transport = "tcp"` yazın ([DEVICE-SETUP.md](DEVICE-SETUP.md) bölüm 1.1; aynı ayar taklit
+   edilmiş UDP satırlarını da düşürür). Toplayıcı dururken TCP bağlantısı kopar, cihaz yeniden
+   bağlanır. Bağlantı yokken ürettiği mesajları saklayıp sonradan gönderip göndermediği cihazın
+   syslog uygulamasına bağlıdır: bunu **sahada doğrulayın** (bir deneme yükseltmesinden sonra
+   Kaynaklar sayfasında o kaynağın kayıt boşluğuna bakarak). UDP ile gönderen kaynaklarda boşluk
+   yalnızca bakım penceresiyle küçülür.
+
    **0.5.0'a yükseltmenin süresi:** 0.5.0 yükseltmesi `fg_traffic`, `fg_dns`, `fg_web` ve `fg_app`
    tablolarına alış zamanı indeksi kurar (`0026_rules_time_received`). Düz PostgreSQL'de bu dört
    tablodaki her 10 milyon satır için yaklaşık 7 saniye sürer ve yaklaşık 0,2 GB ek disk ister.

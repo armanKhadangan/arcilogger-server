@@ -138,7 +138,13 @@ from arcilogger_core.renewal import (
     renewal_status,
     write_state,
 )
-from arcilogger_core.replica import probe, replicate_day, replicate_due
+from arcilogger_core.replica import (
+    RecordsOutcome,
+    probe,
+    replicate_day,
+    replicate_due,
+    replicate_records,
+)
 from arcilogger_core.retention import run_retention
 from arcilogger_core.seal import DELETED, SEALED, SKIPPED, Sealer, SealOutcome, config_alert
 from arcilogger_core.secretstore import (
@@ -475,6 +481,7 @@ def cmd_replica(args: argparse.Namespace, app: App) -> int:
         print(f"Hata: {exc}", file=sys.stderr)
         return 2
     mirrored: MirrorOutcome | None = None
+    records: RecordsOutcome | None = None
     try:
         with connected(target, user, password):
             if args.test:
@@ -485,6 +492,9 @@ def cmd_replica(args: argparse.Namespace, app: App) -> int:
                 if args.day
                 else replicate_due(app.layout, target)
             )
+            if not args.day:
+                # The deletion and renewal records go along (BACKUP.md section 5).
+                records = replicate_records(app.layout, target)
     except OSError as exc:  # ShareError is an OSError; never contains the password
         raise_alert(
             app.layout.alerts,
@@ -500,6 +510,8 @@ def cmd_replica(args: argparse.Namespace, app: App) -> int:
             f"{outcome.day.isoformat()}  {outcome.status:10}  {outcome.copied} dosya  "
             f"{outcome.message}"
         )
+    if records is not None:
+        print(f"{'kayıtlar':10}  {records.status:10}  {records.copied} dosya  {records.message}")
     mirror = app.config.backup.mirror_target
     if mirror is not None and not args.day:
         # A share of its own on the replica's host, with the replica's user (C6).
@@ -520,7 +532,9 @@ def cmd_replica(args: argparse.Namespace, app: App) -> int:
                 mirror_summary(mirrored),
                 {"part": "backup-mirror"},
             )
-    replicated = all(o.status != "failed" for o in outcomes)
+    replicated = all(o.status != "failed" for o in outcomes) and (
+        records is None or records.status != "failed"
+    )
     return 0 if replicated and (mirrored is None or mirrored.ok) else 1
 
 
