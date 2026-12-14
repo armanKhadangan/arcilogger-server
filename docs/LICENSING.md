@@ -416,6 +416,8 @@ What to do:
   and is refused on upload.
 - Restoring the database or reinstalling ARCILOGGER on the same server keeps the licence valid
   (the server id binds; the installation id is information only).
+- All the steps of a server change (backup, vault, installation, licence):
+  [OPERATIONS.md](OPERATIONS.md) section 9.
 
 ## 10. Clock and trusted time
 

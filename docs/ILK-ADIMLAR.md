@@ -6,13 +6,14 @@
 > bulunmaz. Kayıt düzeninin ve kişisel veri işlemenin hukuki değerlendirmesi için hukuk müşavirine
 > danışın.
 
-Bu belge bu sürüm (MVP) içindir: kurulum programı bittikten sonra ilk yöneticiden ilk 5651
-sorgusuna ve günlük kontrollere kadar yapılacakları sırayla anlatır. Sunucunun ayarlarının çoğu
+Bu belge, kurulum programı bittikten sonra ilk yöneticiden ilk 5651 sorgusuna ve günlük
+kontrollere kadar yapılacakları sırayla anlatır. Sunucunun ayarlarının çoğu
 (kuruluş adı, saat, Kamu SM, log kaynakları, e-posta, replika, saklama, yedekleme) web arayüzünün
 **Ayarlar** sayfalarından da değişir: [AYARLAR.md](AYARLAR.md). Bu belgedeki komutlar konsoldaki
 yoldur ve tarayıcı yönetimi kapalıyken (`-DisableBrowserAdministration`) de geçerlidir. Veritabanı yedeği ve geri
-yükleme: [YEDEKLEME.md](YEDEKLEME.md). Günlük/haftalık işletim, uyarıların anlamı ve sunucu
-değişimi ileride `ISLETIM.md` / `OPERATIONS.md` belgesinde (M7) toplanacaktır.
+yükleme: [YEDEKLEME.md](YEDEKLEME.md). Günlük, haftalık, aylık ve yıllık işler, uyarıların nereye
+bakılarak giderileceği, sunucu değişikliği ve Windows 11'den Windows Server'a geçiş:
+[ISLETIM.md](ISLETIM.md).
 
 ## 0. Komutlar nasıl çalıştırılır?
 
@@ -455,7 +456,9 @@ Her gün:
   `worker-status.json`.
 
 Her hafta: Görev Zamanlayıcı'da `VerifyWeekly` sonucu; kontör (`& $core credit`); diskteki boş
-alan. Her ay: `VerifyMonthly` (bütün zincir) sonucu.
+alan. Her ay: `VerifyMonthly` (bütün zincir) sonucu. Üç ayda bir ve yılda bir yapılacaklar
+(geri yükleme tatbikatı, tatil günleri, bakım süresi, sertifika ve kontör):
+[ISLETIM.md](ISLETIM.md).
 
 ## 10. Yedekler
 

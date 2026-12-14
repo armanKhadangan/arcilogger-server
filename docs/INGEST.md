@@ -1,6 +1,6 @@
 # Ingest servisi / Ingest service (`ArciIngest`, `arcilogger-ingest`)
 
-> Durum: M2 (iş paketi B2). Kod: `ingest/src/arcilogger_ingest/`. Testler: `ingest/tests/`
+> Kod: `ingest/src/arcilogger_ingest/`. Testler: `ingest/tests/`
 > (gerçek PostgreSQL ile). Sözleşmeler: [MVP-CONTRACTS.md](MVP-CONTRACTS.md) bölüm 2–4.
 
 ## Özet (TR)

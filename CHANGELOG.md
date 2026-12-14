@@ -24,6 +24,17 @@ versions follow [Semantic Versioning](https://semver.org/).
   both rated Medium by the vulnerability scan of the 0.5.2 build. i18next 26 removes options the
   web interface does not use (`initImmediate`, the legacy `interpolation.format`).
 
+### Documentation
+- **An operations manual: `docs/ISLETIM.md` / `docs/OPERATIONS.md`.** What runs by itself (every
+  scheduled task with its time), what the administrator checks each day, week, month and year
+  (time-stamp credit and certificate, licence dates, the holiday list, backups and their NAS copy,
+  disk and retention), updates, what each alert means (with links into UYARILAR/ALERTS), and the
+  server change with the licence step and the move from a Windows 11 PC to Windows Server; the
+  steps that have not been rehearsed on a site are listed as such. The guides that promised it
+  "later" link to it, and the bundle requires it. Shipped guides lose their stage labels (MVP,
+  milestones), relative links in the design contracts resolve, and the Kamu SM guide describes
+  the certificate renewal task that exists.
+
 ## [0.5.2] — 2026-12-13
 
 Release version 0.5.2 (`v0.5.2`): fixes after 0.5.1, among them the live stream's close audit on a

@@ -87,6 +87,8 @@ VERIFY_PY = ROOT / "core" / "src" / "arcilogger_core" / "evidence" / "standalone
 
 #: The customer's licence guide (offline licensing, ADR-0013), Turkish and English.
 LICENSE_DOCS = ("LISANS.md", "LICENSING.md")
+#: The operations manual (routine tasks, what the alerts mean, server change), Turkish and English.
+OPERATIONS_DOCS = ("ISLETIM.md", "OPERATIONS.md")
 #: Operator documents shipped in the offline bundle and read on the server.
 OPERATOR_DOCS = (
     "KURULUM.md",
@@ -97,6 +99,7 @@ OPERATOR_DOCS = (
     "kamusm.md",
     "DENETCI-KILAVUZU.md",
     *LICENSE_DOCS,
+    *OPERATIONS_DOCS,
 )
 #: The database backup runbooks (ADR-0009), read on the server like the operator documents.
 BACKUP_DOCS = ("YEDEKLEME.md", "BACKUP.md")
@@ -132,9 +135,24 @@ def _code_blocks(text: str) -> list[str]:
 # -- links ----------------------------------------------------------------------------------------
 
 
+#: Folders whose Markdown files are all checked; generated and vendored trees (node_modules,
+#: .venv) are outside them.
+MARKDOWN_TREES = ("docs", "design", "deploy", "tools", ".github")
+#: Folders where only the READMEs are Markdown.
+README_TREES = ("core", "collector", "ingest", "db", "api", "worker", "tests")
+
+
 def _markdown_files() -> list[Path]:
-    files = [ROOT / "README.md", ROOT / "CHANGELOG.md", *sorted(DOCS.rglob("*.md"))]
-    return files + sorted((ROOT / "tools").rglob("README.md"))
+    """README.md, CHANGELOG.md and the other top-level documents, the customer documents, the
+    design contracts and every package README (a design contract had links into docs/ written
+    as if it were there)."""
+    files = sorted(ROOT.glob("*.md"))
+    for tree in MARKDOWN_TREES:
+        files += sorted((ROOT / tree).rglob("*.md"))
+    files.append(ROOT / "web" / "README.md")
+    for tree in README_TREES:
+        files += sorted((ROOT / tree).rglob("README.md"))
+    return files
 
 
 @pytest.mark.parametrize("path", _markdown_files(), ids=lambda p: p.relative_to(ROOT).as_posix())
@@ -703,6 +721,7 @@ SHIPPED_FEATURE_STALE: Final = (
     "(external disk, a NAS) is done by hand",
     "SİL indirme henüz yok",
     "SİL kontrolü (henüz yok)",
+    "yeni bir damgayla mühürlenecektir — **sonraki bir sürümde**",
 )
 
 
@@ -2307,3 +2326,149 @@ def test_reading_tables_cover_every_key_and_exit_label(name: str) -> None:
         for label, pattern in zip(labels, whole, strict=True)
         if not any(pattern.search(first) for first in firsts)
     ] == [], name
+
+
+# -- operations manual (sales-readiness audit A3, A10) --------------------------------------------
+
+
+def _numbered_headings(text: str) -> list[str]:
+    """The numbers of the ``## N.`` and ``### N.M`` headings, in their order."""
+    return re.findall(r"^#{2,3} (\d+(?:\.\d+)?)[. ]", text, flags=re.MULTILINE)
+
+
+def test_operations_manual_pair_has_the_same_sections() -> None:
+    """ISLETIM.md and OPERATIONS.md exist, link each other and number the same sections."""
+    turkish, english = (_numbered_headings(_doc(name)) for name in OPERATIONS_DOCS)
+    assert len(turkish) >= 10, turkish
+    assert turkish == english
+    assert "[OPERATIONS.md](OPERATIONS.md)" in _doc("ISLETIM.md")
+    assert "[ISLETIM.md](ISLETIM.md)" in _doc("OPERATIONS.md")
+
+
+def _task_starts() -> dict[str, str]:
+    """Every scheduled task of deploy/windows/tasks with the clock time (HH:MM) of its
+    ``StartBoundary``; ``""`` for the tasks that start at midnight and repeat every few minutes
+    (Requests, ApplySystem), whose start time says nothing."""
+    starts = {}
+    for path in sorted((ROOT / "deploy" / "windows" / "tasks").glob("*.xml")):
+        boundary = re.search(r"<StartBoundary>[^<]*T(\d\d:\d\d):\d\d</StartBoundary>", _read(path))
+        assert boundary is not None, path.name
+        starts[path.stem] = "" if boundary.group(1) == "00:00" else boundary.group(1)
+    return starts
+
+
+@pytest.mark.parametrize("name", OPERATIONS_DOCS)
+def test_operations_manual_lists_every_scheduled_task_with_its_time(name: str) -> None:
+    """Section 1's table has a row for every task file, with the task's start time."""
+    starts = _task_starts()
+    assert len(starts) >= 13, starts
+    rows = {
+        match.group(1): line
+        for line in _section(_doc(name), "## 1.", "## 2.").splitlines()
+        if (match := re.match(r"\| `([A-Za-z]+)` \|", line))
+    }
+    assert sorted(set(starts) - set(rows)) == []
+    assert [task for task, start in starts.items() if start and start not in rows[task]] == []
+
+
+#: Where the alerts are explained, per manual: section 8 names each code and links there.
+ALERT_GUIDES: Final = {"ISLETIM.md": "UYARILAR.md", "OPERATIONS.md": "ALERTS.md"}
+
+
+@pytest.mark.parametrize("name", OPERATIONS_DOCS)
+def test_operations_manual_points_every_alert_code_to_its_guide(name: str) -> None:
+    section = _section(_doc(name), "## 8.", "## 9.")
+    named = set(re.findall(r"`([A-Za-z0-9-]+)`", section))
+    assert sorted((_alert_codes() | {"R15"}) - named) == []
+    assert f"]({ALERT_GUIDES[name]})" in section
+
+
+#: What the server change needs to name, per manual: the guides it rests on (licence, backup,
+#: installation), the licence state and command of a new server, the data folder record, and the
+#: plain statement that the move is not rehearsed yet.
+SERVER_CHANGE_NEEDS: Final = {
+    "ISLETIM.md": ("](LISANS.md)", "](YEDEKLEME.md)", "](KURULUM.md)", "sahada denenmedi"),
+    "OPERATIONS.md": ("](LICENSING.md)", "](BACKUP.md)", "](INSTALL.md)", "not rehearsed"),
+}
+
+
+@pytest.mark.parametrize("name", OPERATIONS_DOCS)
+def test_operations_manual_covers_the_server_change_and_the_move_to_windows_server(
+    name: str,
+) -> None:
+    section = _flat(_section(_doc(name), "## 9.", "## 11."))
+    needed = (
+        *SERVER_CHANGE_NEEDS[name],
+        "`wrong_server`",
+        "license request-code",
+        "`data_dir`",
+        "data-root.txt",
+        "secret.key",
+        "Windows Server",
+    )
+    assert [text for text in needed if text not in section] == []
+
+
+#: What the documents said while the operations manual and the move to a Windows Server were
+#: still missing.
+OPERATIONS_MANUAL_STALE: Final = (
+    "ileride `ISLETIM.md` / `OPERATIONS.md` belgesinde",
+    "will be collected in `ISLETIM.md` / `OPERATIONS.md`",
+    "`ISLETIM.md` yok",
+    "Windows Server'a taşıma yordamı henüz yazılmadı",
+    "A procedure to move to a Windows Server later has not been written yet",
+)
+
+
+@pytest.mark.parametrize(
+    "path", _customer_documents(), ids=lambda p: p.relative_to(ROOT).as_posix()
+)
+def test_no_document_promises_the_operations_manual_for_later(path: Path) -> None:
+    flat = _flat(_read(path))
+    assert [stale for stale in OPERATIONS_MANUAL_STALE if stale in flat] == []
+
+
+@pytest.mark.parametrize(
+    ("name", "manual"),
+    [
+        ("ILK-ADIMLAR.md", "ISLETIM.md"),
+        ("FIRST-STEPS.md", "OPERATIONS.md"),
+        ("KURULUM.md", "ISLETIM.md"),
+        ("INSTALL.md", "OPERATIONS.md"),
+    ],
+)
+def test_operator_guides_link_the_operations_manual(name: str, manual: str) -> None:
+    assert f"]({manual})" in _doc(name)
+    readme = _read(ROOT / "README.md")
+    assert f"](docs/{manual})" in readme
+
+
+#: Stage labels of the build plan (MVP, the milestones M0-M7 and their work packages, "draft")
+#: that stayed on documents of shipped features. The legal drafts (docs/legal/) keep their
+#: draft marker; decision records (docs/adr/) and design contracts keep their history.
+STAGE_LABELS_STALE: Final = (
+    "Bu belge bu sürüm (MVP) içindir",
+    "For this release (MVP)",
+    "Durum: **MVP —",
+    "Status: **MVP —",
+    "taslak (M1, MVP'de güncellendi)",
+    "Durum: **taslak (Wave 5)**",
+    "Status: **draft (Wave 5)**",
+    "Durum: M2 (iş paketi B2)",
+    "Durum: M2, iş paketi B1",
+    "Durum: M3 (iş paketi B3)",
+    "| Aşama | Kapsam | Durum |",
+    "MVP (M2/M3'ün temel parçaları",
+    "(MVP, Wave 0\u20136",  # en dash
+    "hangi aşamada (M1\u2013M7)",
+    "rapor e-postaları (M4)",
+    "bu sürümde (MVP)",
+)
+
+
+@pytest.mark.parametrize(
+    "path", _customer_documents(), ids=lambda p: p.relative_to(ROOT).as_posix()
+)
+def test_shipped_documents_carry_no_stale_stage_labels(path: Path) -> None:
+    flat = _flat(_read(path))
+    assert [stale for stale in STAGE_LABELS_STALE if stale in flat] == []

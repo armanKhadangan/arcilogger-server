@@ -453,7 +453,7 @@ Get-ChildItem -LiteralPath $docsSource -Recurse -File -Filter '*.md' | Sort-Obje
     [void](New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force)
     Copy-Item -LiteralPath $_.FullName -Destination $target -Force
 }
-foreach ($doc in @('KURULUM.md', 'INSTALL.md', 'ILK-ADIMLAR.md', 'FIRST-STEPS.md', 'DEVICE-SETUP.md', 'kamusm.md', 'DENETCI-KILAVUZU.md', 'LISANS.md', 'LICENSING.md')) {
+foreach ($doc in @('KURULUM.md', 'INSTALL.md', 'ILK-ADIMLAR.md', 'FIRST-STEPS.md', 'DEVICE-SETUP.md', 'kamusm.md', 'DENETCI-KILAVUZU.md', 'LISANS.md', 'LICENSING.md', 'ISLETIM.md', 'OPERATIONS.md')) {
     if (-not (Test-Path -LiteralPath (Join-Path $docsStage $doc))) { throw ("docs\{0} yok [missing]." -f $doc) }
 }
 

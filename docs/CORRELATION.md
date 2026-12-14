@@ -1,7 +1,7 @@
 # Korelasyon ve 5651 sorgusu / Correlation and the 5651 lookup
 
-> Durum: M3 (iş paketi B3); Wave 3: FortiGate DHCP kira kanıtı, srcmac ve internet çıkışları
-> ([ADR-0016](adr/0016-fortigate-dhcp-and-internet-exits.md)). Kod:
+> FortiGate DHCP kira kanıtı, srcmac ve internet çıkışları:
+> [ADR-0016](adr/0016-fortigate-dhcp-and-internet-exits.md). Kod:
 > `worker/src/arcilogger_worker/correlation/` (IP–MAC zaman çizelgesi, DHCP kaynakları,
 > cihazlar, IP çakışmaları), `worker/src/arcilogger_worker/lookup/` (5651 sorgu motoru),
 > `db/src/arcilogger_db/egress.py` (internet çıkışları), `worker/src/arcilogger_worker/service.py`
