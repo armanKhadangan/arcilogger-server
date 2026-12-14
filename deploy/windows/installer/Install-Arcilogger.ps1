@@ -1406,12 +1406,110 @@ function Get-ServiceExecutable([string]$Name) {
     $xml.service.executable
 }
 
+# The collector's stops (sales-readiness audit C5). Every upgrade, repair and rollback stops
+# ArciCollector while the program files and the rights are replaced; UDP syslog sent meanwhile is
+# lost (UDP does not resend). The request of each stop (before Stop-Service: from then on a datagram
+# may no longer be read) and the moment the collector listens again (its own listening_since in
+# state\collector-status.json) are appended to <data root>\state\collector-maintenance.jsonl as
+# they happen, one JSON line each, UTC: a run that fails and puts the previous version back, or
+# that is cut off, keeps what it wrote. Uyum Durumu card 1 shows the newest run (docs\UYUM-DURUMU.md
+# section 2.1). Only these three modes record: a crash, a power cut or a restart by hand is never
+# recorded as maintenance. A record that cannot be written is a warning, never a failure.
+$script:CollectorStopRun = $null    # run, operation, from_version, to_version while one runs
+$script:CollectorStopOpen = $null   # the request time of the stop not ended yet
+# How long a start waits for the collector's listening_since (it writes its status about a second
+# after the sockets are bound): 120 polls of 250 ms.
+$CollectorListeningPolls = 120
+$CollectorListeningPollMs = 250
+
+function Start-CollectorStopRecord {
+    param([ValidateSet('upgrade', 'repair', 'rollback')][string]$Operation, [string]$FromVersion, [string]$ToVersion)
+    $script:CollectorStopRun = [ordered]@{
+        run          = [Guid]::NewGuid().ToString('N')
+        operation    = $Operation
+        from_version = $(if ($FromVersion) { $FromVersion } else { '?' })
+        to_version   = $(if ($ToVersion) { $ToVersion } else { '?' })
+    }
+}
+
+function Write-CollectorMaintenanceLine([string]$Kind, [DateTimeOffset]$At, [string]$Source) {
+    $entry = [ordered]@{ schema = 1 }
+    foreach ($key in $script:CollectorStopRun.Keys) { $entry[$key] = $script:CollectorStopRun[$key] }
+    $entry['event'] = $Kind
+    $entry['at'] = $At.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", [System.Globalization.CultureInfo]::InvariantCulture)
+    if ($Source) { $entry['source'] = $Source }
+    $path = Join-Path $script:DataRoot 'state\collector-maintenance.jsonl'
+    try {
+        $parent = Split-Path -Parent $path
+        if (-not [System.IO.Directory]::Exists($parent)) { [void][System.IO.Directory]::CreateDirectory($parent) }
+        $line = (([pscustomobject]$entry) | ConvertTo-Json -Compress) + "`n"
+        [System.IO.File]::AppendAllText($path, $line, (New-Object System.Text.UTF8Encoding -ArgumentList $false))
+    }
+    catch {
+        $message = "Toplayıcının durması kaydedilemedi [the collector's stop could not be recorded] ({0}): {1}" -f $path, $_.Exception.Message
+        Write-ArciWarn $message
+        $script:Warnings.Add($message)
+    }
+}
+
+function Open-CollectorStop {
+    <# Right before Stop-Service ArciCollector, in an upgrade, repair or rollback (one stop at a time). #>
+    if ($null -eq $script:CollectorStopRun -or $null -ne $script:CollectorStopOpen) { return }
+    $script:CollectorStopOpen = [DateTimeOffset]::UtcNow
+    Write-CollectorMaintenanceLine -Kind 'stop' -At $script:CollectorStopOpen
+}
+
+function Get-CollectorListeningSince([DateTimeOffset]$After) {
+    <#
+    When the running collector bound its sockets, if after $After: listening_since of
+    collector-status.json, else started_at (whole seconds, a version from before listening_since);
+    $null when neither is there yet. Read as text: PowerShell 7's ConvertFrom-Json turns times into
+    local DateTime values.
+    #>
+    $path = Join-Path $script:DataRoot 'state\collector-status.json'
+    try { $text = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) }
+    catch { return $null }
+    foreach ($key in @('listening_since', 'started_at')) {
+        $found = [regex]::Match($text, ('"{0}"\s*:\s*"([^"]+)"' -f $key))
+        $parsed = [DateTimeOffset]::MinValue
+        $styles = [System.Globalization.DateTimeStyles]::None
+        if ($found.Success -and [DateTimeOffset]::TryParse($found.Groups[1].Value, [System.Globalization.CultureInfo]::InvariantCulture, $styles, [ref]$parsed) -and $parsed -ge $After) {
+            return $parsed
+        }
+    }
+    $null
+}
+
+function Close-CollectorStop {
+    <#
+    After ArciCollector runs again: the open stop ends when the collector listens. A collector that
+    does not report it in time (it cannot bind its port, it does not start) leaves the stop open, as
+    an installer that was cut off does: its end is not invented.
+    #>
+    if ($null -eq $script:CollectorStopRun -or $null -eq $script:CollectorStopOpen) { return }
+    $listening = $null
+    for ($poll = 0; $poll -lt $CollectorListeningPolls; $poll++) {
+        $listening = Get-CollectorListeningSince -After $script:CollectorStopOpen
+        if ($null -ne $listening) { break }
+        Start-Sleep -Milliseconds $CollectorListeningPollMs
+    }
+    if ($null -eq $listening) {
+        $message = 'ArciCollector çalışıyor ama dinlemeye başladığını bildirmedi (state\collector-status.json); durmasının sonu kaydedilmedi [ArciCollector runs but did not report that it listens; the end of its stop was not recorded]: {0}\ArciCollector.*.log' -f $script:LogDir
+        Write-ArciWarn $message
+        $script:Warnings.Add($message)
+        return
+    }
+    Write-CollectorMaintenanceLine -Kind 'start' -At $listening -Source 'collector'
+    $script:CollectorStopOpen = $null
+}
+
 function Stop-ArciServices([string[]]$Only = $ServiceNames) {
     $reverse = @($ServiceNames | Where-Object { $Only -contains $_ })
     [array]::Reverse($reverse)
     foreach ($name in $reverse) {
         $service = Get-Service -Name $name -ErrorAction SilentlyContinue
         if ($service -and $service.Status -ne 'Stopped') {
+            if ($name -eq 'ArciCollector') { Open-CollectorStop }
             Stop-Service -Name $name -Force
             $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(90))
             Write-ArciInfo ("durdu [stopped]: {0}" -f $name)
@@ -1525,6 +1623,7 @@ function Start-ArciServices([string[]]$Only = $ServiceNames) {
             Start-Service -Name $name
             (Get-Service -Name $name).WaitForStatus('Running', [TimeSpan]::FromSeconds(60))
             Write-ArciInfo ("çalışıyor [running]: {0}" -f $name)
+            if ($name -eq 'ArciCollector') { Close-CollectorStop }
         }
         catch {
             $message = "{0} başlatılamadı [failed to start]; günlük: {1}\{0}.*.log" -f $name, $script:LogDir
@@ -4015,6 +4114,7 @@ function Invoke-Install {
         return
     }
     # Repair: the same program, everything else applied again; on failure the services come back.
+    Start-CollectorStopRecord -Operation 'repair' -FromVersion $installed.version -ToVersion $script:Manifest.version
     try {
         Invoke-Step 'services.stop' 'Hizmetler durduruluyor [stopping services]' { Stop-ArciServices }
         Invoke-Step 'services.remove' 'Hizmet kayıtları yenileniyor [re-creating service registrations]' { Remove-ArciServices }
@@ -4036,6 +4136,8 @@ function Invoke-Upgrade {
         Stop-Installer 2 ("{0} ARCILOGGER'a ait değil; taşıyın ya da silin [not an ARCILOGGER folder, move it away]." -f $PreviousDir)
     }
     Add-PlanItem -Id 'upgrade.versions' -Status 'ok' -Text ("{0} -> {1}" -f $installed.version, $script:Manifest.version)
+    # The collector's stops of this run go into state\collector-maintenance.jsonl (Open-CollectorStop).
+    Start-CollectorStopRecord -Operation 'upgrade' -FromVersion $installed.version -ToVersion $script:Manifest.version
     if (-not $SkipDatabase) {
         # Before any change: no backup, no upgrade.
         try {
@@ -4411,6 +4513,11 @@ function Invoke-RollbackMode {
     }
     # Before any change: a schema the previous version cannot tell stops the run here.
     $schema = $(if (-not $RestoreDatabase) { Get-SchemaRollbackPlan })
+    # The versions only name the run in the record of the collector's stops: one that cannot be
+    # read is '?', never a reason to stop.
+    $current = $(try { (Get-InstalledVersion).version } catch { $null })
+    $back = $(try { (Read-JsonFile (Join-Path $PreviousDir 'VERSION.json')).version } catch { $null })
+    Start-CollectorStopRecord -Operation 'rollback' -FromVersion $current -ToVersion $back
     try {
         Invoke-Step 'tasks.disable' 'Zamanlanmış görevler duraklatılıyor [pausing scheduled tasks]' { Disable-ArciTasks }
         # All of them (ArciIngest and ArciWorker too): the downgrade merges the partitions they write.

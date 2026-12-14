@@ -320,18 +320,21 @@ def test_sources_card_states(site: Site) -> None:
         "active": ("2", "2"),
         "silent": ("—", "—"),
         "heartbeat": ("kaynağa göre, varsayılan 15 dk", "per source, default 15 min"),
+        "maintenance": ("—", "—"),
     }
     assert [fact.label_tr for fact in card.facts] == [
         "İzlenen kaynak",
         "Veri gönderen",
         "Sessiz",
         "Kalp atışı süresi",
+        "Son bakım kesintisi",
     ]
     assert [fact.label_en for fact in card.facts] == [
         "Watched sources",
         "Sending",
         "Silent",
         "Heartbeat",
+        "Last maintenance gap",
     ]
 
     # Silent beyond its own heartbeat, no R15 alert yet (the start-up grace period).
@@ -375,6 +378,137 @@ def test_sources_card_states(site: Site) -> None:
     assert [alert.opened_at for alert in card.alerts] == sorted(
         (alert.opened_at for alert in card.alerts), reverse=True
     )
+
+
+def maintenance(
+    site: Site,
+    run: str,
+    event: str,
+    at: datetime,
+    *,
+    operation: str = "upgrade",
+    versions: tuple[str, str] = ("0.5.1", "0.5.2"),
+    **extra: Any,
+) -> None:
+    """One line of ``state/collector-maintenance.jsonl`` as Install-Arcilogger.ps1 appends it
+    (UTC with milliseconds and ``Z``; ``Write-CollectorMaintenanceLine``)."""
+    entry = {
+        "schema": 1,
+        "run": run,
+        "operation": operation,
+        "from_version": versions[0],
+        "to_version": versions[1],
+        "event": event,
+        "at": at.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        **extra,
+    }
+    path = site.layout.collector_maintenance
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(entry) + "\n")
+
+
+def gap(card: ComplianceCard) -> tuple[str, str]:
+    return facts(card)["maintenance"]
+
+
+def test_sources_card_shows_the_collectors_last_maintenance_stop(site: Site) -> None:
+    """Every upgrade, repair and rollback stops the collector while the program files and the
+    rights are replaced; UDP syslog sent meanwhile is lost (UDP does not resend). The installer
+    records each stop and the moment the collector listens again; card 1 shows the newest run.
+    The card's tone and reason stay what the sources say: the stop is a fact, not a verdict."""
+    site.add(watched("fortigate", type="fortigate"))
+    before = site.card("sources")
+    assert gap(before) == ("—", "—")
+
+    # A successful upgrade: one stop, from the stop request to listening again (8.8 s: 9 s).
+    at = datetime(2026, 10, 28, 6, 12, 4, 300000, tzinfo=SITE_TZ)
+    maintenance(site, "a1", "stop", at)
+    maintenance(site, "a1", "start", at + timedelta(seconds=8.8), source="collector")
+    card = site.card("sources")
+    assert (card.tone, reason(card)) == (before.tone, reason(before))
+    assert gap(card) == (
+        "Yükseltme (0.5.1 → 0.5.2, 28.10.2026): toplayıcı 06:12:04\u201306:12:13 arasında durdu "
+        "(9 sn); bu sürede UDP ile gönderilen loglar alınamadı.",
+        "Upgrade (0.5.1 → 0.5.2, 28.10.2026): the collector was stopped 06:12:04\u201306:12:13 "
+        "(9 s); UDP logs sent meanwhile were not received.",
+    )
+
+    # A crash, a power cut or a restart by hand is no maintenance: only the installer writes
+    # the record, the collector's own start times change nothing.
+    site.write(
+        site.layout.collector_status,
+        {"started_at": isoformat_site(NOW, "seconds"), "listening_since": isoformat_site(NOW)},
+    )
+    assert gap(site.card("sources")) == gap(card)
+
+    # An upgrade that failed and put the previous version back: two stops, newest run shown.
+    later = datetime(2026, 10, 28, 8, 0, tzinfo=SITE_TZ)
+    versions = ("0.5.2", "0.5.3")
+    maintenance(site, "b2", "stop", later, versions=versions)
+    maintenance(site, "b2", "start", later + timedelta(seconds=5), versions=versions)
+    maintenance(site, "b2", "stop", later + timedelta(minutes=1), versions=versions)
+    maintenance(site, "b2", "start", later + timedelta(minutes=1, seconds=1.2), versions=versions)
+    assert gap(site.card("sources")) == (
+        "Yükseltme (0.5.2 → 0.5.3, 28.10.2026): toplayıcı 2 kez durdu: 08:00:00\u201308:00:05, "
+        "08:01:00\u201308:01:01 (toplam 7 sn); bu sürelerde UDP ile gönderilen loglar alınamadı.",
+        "Upgrade (0.5.2 → 0.5.3, 28.10.2026): the collector was stopped 2 times: "
+        "08:00:00\u201308:00:05, 08:01:00\u201308:01:01 (7 s in total); UDP logs sent meanwhile "
+        "were not received.",
+    )
+
+    # A repair keeps the version; a rollback goes back to the previous one. A run over midnight
+    # names the day of the other end.
+    maintenance(site, "c3", "stop", later, operation="repair", versions=("0.5.2", "0.5.2"))
+    maintenance(site, "c3", "start", later + timedelta(seconds=3), operation="repair")
+    assert gap(site.card("sources"))[0].startswith("Onarım (0.5.2, 28.10.2026): toplayıcı ")
+    night = datetime(2026, 10, 27, 23, 59, 58, tzinfo=SITE_TZ)
+    back = ("0.5.2", "0.5.1")
+    maintenance(site, "d4", "stop", night, operation="rollback", versions=back)
+    maintenance(site, "d4", "start", night + timedelta(seconds=5), operation="rollback")
+    assert gap(site.card("sources")) == (
+        "Geri alma (0.5.2 → 0.5.1, 27.10.2026): toplayıcı 23:59:58\u201328.10.2026 00:00:03 "
+        "arasında durdu (5 sn); bu sürede UDP ile gönderilen loglar alınamadı.",
+        "Rollback (0.5.2 → 0.5.1, 27.10.2026): the collector was stopped "
+        "23:59:58\u201328.10.2026 00:00:03 (5 s); UDP logs sent meanwhile were not received.",
+    )
+
+    # An installer that was interrupted (a power cut during the upgrade) or a collector that
+    # did not start: the stop stays open, its end is not invented.
+    maintenance(site, "e5", "stop", datetime(2026, 10, 28, 9, 0, tzinfo=SITE_TZ))
+    assert gap(site.card("sources")) == (
+        "Yükseltme (0.5.1 → 0.5.2, 28.10.2026): toplayıcı durdu (09:00:00\u2013…); yeniden "
+        "başladığı kaydedilmedi: kurulum programı yarıda kesilmiş ya da toplayıcı "
+        "başlatılamamış olabilir. Bu sürede UDP ile gönderilen loglar alınamadı.",
+        "Upgrade (0.5.1 → 0.5.2, 28.10.2026): the collector was stopped (09:00:00\u2013…); its "
+        "restart was not recorded: the installer may have been interrupted or the collector "
+        "may not have started. UDP logs sent meanwhile were not received.",
+    )
+    shown = gap(site.card("sources"))
+
+    # Lines that are not the installer's are skipped: a torn last line, another schema, an
+    # unknown operation or event, a time without its zone, a start without a stop.
+    path = site.layout.collector_maintenance
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write("not json\n")
+        handle.write(json.dumps({"schema": 2, "run": "f6", "event": "stop"}) + "\n")
+    maintenance(site, "g7", "stop", NOW, operation="reinstall")
+    maintenance(site, "g8", "pause", NOW)
+    maintenance(site, "g9", "start", NOW)
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps({"schema": 1, "run": "h1", "event": "stop", "at": "2026-10-28"}))
+        handle.write("\n" + '{"schema": 1, "run": "h2", "operation": "upgr')  # torn
+    assert gap(site.card("sources")) == shown
+
+    # A record that cannot be read: the card says so and is still computed.
+    path.unlink()
+    path.mkdir()
+    card = site.card("sources")
+    assert gap(card) == (
+        "kayıt okunamadı (state\\collector-maintenance.jsonl)",
+        "the record could not be read (state\\collector-maintenance.jsonl)",
+    )
+    assert (card.tone, reason(card)) == (before.tone, reason(before))
 
 
 # -- card 2 ---------------------------------------------------------------------------------------
@@ -1725,6 +1859,9 @@ def busy(site: Site) -> Site:
     replica_state(site, YESTERDAY)
     backup_state(site, ok=True, finished=NOW - timedelta(hours=3), size=10)
     write_clock(site, sample(NOW - timedelta(minutes=3), 1500))
+    stopped = NOW - timedelta(hours=5)
+    maintenance(site, "busy", "stop", stopped)
+    maintenance(site, "busy", "start", stopped + timedelta(seconds=12), source="collector")
     return site
 
 
@@ -1757,6 +1894,7 @@ def test_cards_carry_no_client_address_no_person_and_no_replica_target(busy: Sit
         "Bir MAC birden çok adreste",
         "A shared MAC",
     )
+    assert "arasında durdu (12 sn)" in facts(by_id["sources"])["maintenance"][0]
 
 
 def _fold(value: str) -> str:

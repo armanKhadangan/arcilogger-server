@@ -36,6 +36,7 @@ from pydantic import BaseModel
 from arcilogger_api import app as api_app
 from arcilogger_api.app import API_PREFIX
 from arcilogger_api.cli import _build_parser as api_parser
+from arcilogger_api.compliance import texts as compliance_texts
 from arcilogger_api.licensing import MODULE_MARKER
 from arcilogger_api.routers import discover
 from arcilogger_api.routers.audit import AuditEntry
@@ -50,6 +51,7 @@ from arcilogger_core.cli import _build_parser as core_parser
 from arcilogger_core.cli import main as core_main
 from arcilogger_core.config import BackupConfig, Config, IngestConfig, WorkerConfig
 from arcilogger_core.evidence.standalone.verify import LEVEL_LABELS
+from arcilogger_core.layout import Layout
 from arcilogger_core.license import LICENSOR_EMAIL, LICENSOR_NAME, TRIAL_DAYS
 from arcilogger_core.license.errors import HTTP_STATUS, MESSAGES
 from arcilogger_core.license.modules import CORE_MODULE, MODULES
@@ -616,6 +618,31 @@ def test_device_setup_explains_the_firewall_in_front_of_unknown_senders() -> Non
     assert "Set-ArciFirewall.ps1" in section
     assert "Restart-Service ArciCollector" in section
     assert 'transport = "tcp"' in section
+
+
+def test_the_upgrade_gap_is_recorded_shown_and_made_small_in_the_guides() -> None:
+    """Sales-readiness audit C5: every upgrade, repair and rollback stops the collector, and UDP
+    sent meanwhile is lost. The install guides say where the stop is recorded and recommend TCP
+    for the sources that support it; Uyum Durumu's card 1 section names the record and the fact
+    as the page shows it (labels from the code)."""
+    record = Layout(Path("D:/ARCILOGGER")).collector_maintenance.name
+    for name, heading, end in (
+        ("KURULUM.md", "## 13. Yükseltme", "**Kurulu sürüm ve bakım"),
+        ("INSTALL.md", "## 13. Upgrade and rollback", "**Installed version and maintenance"),
+    ):
+        section = _flat(_section(_doc(name), heading, end))
+        assert f"state\\{record}" in section, name
+        assert 'transport = "tcp"' in section, name
+        assert "DEVICE-SETUP.md" in section, name
+    label_tr, label_en = compliance_texts.FACT_LABELS["sources"]["maintenance"]
+    for name, heading, label in (
+        ("UYUM-DURUMU.md", "### 2.1 Kart 1", label_tr),
+        ("COMPLIANCE-STATUS.md", "### 2.1 Card 1", label_en),
+    ):
+        section = _flat(_section(_doc(name), heading, "### 2.2"))
+        assert f"state\\{record}" in section, name
+        assert f"**{label}**" in section, name
+        assert "listening_since" in section, name
 
 
 def test_oui_file_is_recommended_where_the_worker_can_read_it() -> None:

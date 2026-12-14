@@ -16,6 +16,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   stops when the Python packages differ from `uv.lock` or a package declares no licence and ships
   no licence text; a package without a licence text is listed and reported
   (`tools/release/third_party_notices.py`).
+- **Uyum Durumu shows the collector's last maintenance stop.** Every upgrade, repair and rollback
+  stops the collector while program files are replaced, and UDP syslog sent meanwhile is lost. The
+  installer now records each stop and the moment the collector listens again
+  (`state\collector-maintenance.jsonl`; the collector reports `listening_since`), and card 1 of
+  the compliance page names the last one ("Son bakım kesintisi": operation, versions, times,
+  seconds). A crash or a power cut is not recorded as maintenance. KURULUM/INSTALL section 13
+  recommends TCP for the sources that support it.
 
 ### Security
 - **The web interface uses i18next 26.3.4 and the API opentelemetry-api 1.46.1**: fixes
