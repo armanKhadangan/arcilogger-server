@@ -161,21 +161,23 @@ export function SettingsGroupForm({
       });
     } catch (error) {
       if (isReauthCancelled(error)) return;
-      const problems = settingProblems(error);
-      if (problems.length > 0) {
-        const english = currentLang() === 'en';
-        const byKey = Object.fromEntries(
-          problems.map((problem) => [
-            problem.key,
-            english ? problem.message_en : problem.message_tr,
-          ]),
-        );
-        setErrors(byKey);
-        setCodes(Object.fromEntries(problems.map((problem) => [problem.key, problem.code])));
-        focusFirstError(byKey, settingControlId);
-      } else if (isApiError(error, 'setting_conflict')) setConflict(true);
+      if (!showProblems(error) && isApiError(error, 'setting_conflict')) setConflict(true);
       setFailure(error);
     }
+  }
+
+  /** A 422 `setting_invalid`: each refusal at its setting (true when there was one). */
+  function showProblems(error: unknown): boolean {
+    const problems = settingProblems(error);
+    if (problems.length === 0) return false;
+    const english = currentLang() === 'en';
+    const byKey = Object.fromEntries(
+      problems.map((problem) => [problem.key, english ? problem.message_en : problem.message_tr]),
+    );
+    setErrors(byKey);
+    setCodes(Object.fromEntries(problems.map((problem) => [problem.key, problem.code])));
+    focusFirstError(byKey, settingControlId);
+    return true;
   }
 
   async function resetKey(setting: SettingOut) {
@@ -185,7 +187,11 @@ export function SettingsGroupForm({
       await withReauth(() => reset.mutateAsync(setting.key));
       toast({ title: t('settings.application.resetDone'), variant: 'success' });
     } catch (error) {
-      if (!isReauthCancelled(error)) setFailure(error);
+      if (isReauthCancelled(error)) return;
+      // A reset the rules between keys refuse (the ARP grace, a notice text without a new
+      // version) says why at its setting.
+      showProblems(error);
+      setFailure(error);
     } finally {
       setResetting(null);
     }

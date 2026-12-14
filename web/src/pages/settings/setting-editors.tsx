@@ -26,6 +26,7 @@ import { currentLang } from '@/lib/i18n';
 import { roleLabel, ROLE_IDS } from '@/lib/permissions';
 import type { SettingOut } from '@/lib/settings-types';
 import { cn } from '@/lib/utils';
+import { codePointLength } from '@/lib/validation';
 
 import { EgressEditor } from './egress-editor';
 import { EGRESSES_KEY, type EgressRow } from './egress-model';
@@ -35,6 +36,9 @@ import {
   dayParts,
   HOLIDAYS_KEY,
   isWorkWeek,
+  NOTICE_TEXT_KEYS,
+  NOTICE_TEXT_MAX,
+  noticeText,
   settingControlId,
   SERVER_SECONDS_KEY,
   SEVERITIES,
@@ -696,6 +700,23 @@ export function SettingField({
         </SelectContent>
       </Select>
     );
+  else if (NOTICE_TEXT_KEYS.includes(setting.key))
+    // The organisation's KVKK notice: plain text with paragraphs, never markup (finding E3).
+    editor = (
+      <Textarea
+        id={id}
+        rows={12}
+        className="text-13"
+        value={draftText(draft)}
+        disabled={disabled}
+        aria-labelledby={labelId}
+        aria-describedby={`${describedBy} ${id}-length`}
+        aria-invalid={invalid ? true : undefined}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+    );
   else if (setting.type === 'boolean')
     editor = (
       <Switch
@@ -775,6 +796,14 @@ export function SettingField({
         ) : null}
       </div>
       {editor}
+      {NOTICE_TEXT_KEYS.includes(setting.key) ? (
+        <p id={`${id}-length`} className="text-xs text-muted-strong">
+          {t('settings.application.textLength', {
+            length: codePointLength(noticeText(draftText(draft))),
+            max: NOTICE_TEXT_MAX,
+          })}
+        </p>
+      ) : null}
       {error ? (
         <p id={errorId} className="text-xs text-danger-ink">
           {error}

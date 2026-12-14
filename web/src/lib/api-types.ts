@@ -68,6 +68,13 @@ export interface PrivacyStatus {
   version: string;
   accepted: boolean;
   required: boolean;
+  /**
+   * The organisation's own notice text (`privacy.notice_text_tr`, plain text); `null` while none
+   * is stored (the dialog then shows the built-in draft) or before the second factor.
+   */
+  text_tr: string | null;
+  /** Its English version; `null` without one (the Turkish text is shown in English too). */
+  text_en: string | null;
 }
 
 export interface SessionInfo {

@@ -98,7 +98,13 @@ export function makeMe(role: Role = 'admin', overrides: Partial<Me> = {}): Me {
       required: role === 'admin' || role === 'auditor',
       recovery_codes_left: 10,
     },
-    privacy_notice: { version: '1', accepted: true, required: role !== 'viewer' },
+    privacy_notice: {
+      version: '1',
+      accepted: true,
+      required: role !== 'viewer',
+      text_tr: null,
+      text_en: null,
+    },
     idle_timeout_minutes: 15,
     session: {
       created_at: '2026-10-12T07:00:00Z',

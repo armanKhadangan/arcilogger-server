@@ -23,6 +23,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   the compliance page names the last one ("Son bakım kesintisi": operation, versions, times,
   seconds). A crash or a power cut is not recorded as maintenance. KURULUM/INSTALL section 13
   recommends TCP for the sources that support it.
+- **The organisation's own KVKK notice text.** An administrator can store the notice text the
+  organisation's counsel approved (`privacy.notice_text_tr`, optionally `privacy.notice_text_en`,
+  on the settings page); the dialog every user must accept then shows it instead of the built-in
+  draft and without its "Taslak" label. A text change needs a new `privacy.notice_version` in the
+  same save, and a version users already accepted cannot be used again, so everyone accepts the
+  new text. Without a stored text nothing changes.
 
 ### Security
 - **The web interface uses i18next 26.3.4 and the API opentelemetry-api 1.46.1**: fixes

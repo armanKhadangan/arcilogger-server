@@ -10920,6 +10920,28 @@
           "title": "Required",
           "type": "boolean"
         },
+        "text_en": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Text En"
+        },
+        "text_tr": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Text Tr"
+        },
         "version": {
           "title": "Version",
           "type": "string"
@@ -10928,7 +10950,9 @@
       "required": [
         "version",
         "accepted",
-        "required"
+        "required",
+        "text_tr",
+        "text_en"
       ],
       "title": "PrivacyStatus",
       "type": "object"

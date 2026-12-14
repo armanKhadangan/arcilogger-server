@@ -16,6 +16,7 @@ import type {
   AuditEntry,
   ChainStatus,
   Me,
+  PrivacyStatus,
   Role,
   SignInState,
   SignInStep,
@@ -342,6 +343,11 @@ export interface MockOptions {
   siteName?: string;
   chainBroken?: boolean;
   privacyVersion?: string;
+  /**
+   * The organisation's own KVKK notice text in `/auth/me` (`privacy.notice_text_tr` / `_en`);
+   * absent: none stored, the dialog shows the built-in draft.
+   */
+  privacyText?: { tr: string; en?: string | null };
   /** Lookups, evidence packages, sealing and credits (captured samples). */
   records?: RecordsOptions;
   /**
@@ -420,6 +426,7 @@ export class MockApi {
   siteName: string;
   chainBroken: boolean;
   privacyVersion: string;
+  privacyText: { tr: string; en?: string | null } | null;
   /** The session ends with this 401 code at the next authenticated request (e.g. `session_idle`). */
   expireWith: string | null = null;
   private activeSession: Session | null = null;
@@ -497,6 +504,7 @@ export class MockApi {
     this.siteName = options.siteName ?? 'Örnek A.Ş.';
     this.chainBroken = options.chainBroken ?? false;
     this.privacyVersion = options.privacyVersion ?? '1';
+    this.privacyText = options.privacyText ?? null;
     if (this.needsSetup) this.users = [];
     if (options.signedInAs) {
       const found = this.byName(options.signedInAs);
@@ -655,11 +663,7 @@ export class MockApi {
         required: TOTP_REQUIRED.includes(account.role),
         recovery_codes_left: account.totp_enabled ? account.recovery_codes.length : 0,
       },
-      privacy_notice: {
-        version: this.privacyVersion,
-        accepted: account.privacy_accepted,
-        required: this.privacyRequired(account),
-      },
+      privacy_notice: this.privacyStatus(account, account.privacy_accepted, mfaPassed),
       idle_timeout_minutes: this.idleMinutes,
       session: {
         created_at: '2026-10-12T07:00:00Z',
@@ -964,10 +968,19 @@ export class MockApi {
     if ((call.body as { version: string }).version !== this.privacyVersion)
       return this.error(409, 'notice_outdated');
     account.privacy_accepted = true;
-    return [
-      200,
-      { version: this.privacyVersion, accepted: true, required: this.privacyRequired(account) },
-    ];
+    return [200, this.privacyStatus(account, true, true)];
+  }
+
+  /** `PrivacyStatus`: the organisation's text only for a session past its second factor. */
+  private privacyStatus(account: MockUser, accepted: boolean, withText: boolean): PrivacyStatus {
+    const text = withText ? this.privacyText : null;
+    return {
+      version: this.privacyVersion,
+      accepted,
+      required: this.privacyRequired(account),
+      text_tr: text?.tr ?? null,
+      text_en: text?.tr ? (text.en ?? null) : null,
+    };
   }
 
   private listUsers(call: RecordedCall): [number, unknown] {

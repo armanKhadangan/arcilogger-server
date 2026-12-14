@@ -13,6 +13,11 @@ current version — so an API client or a bug in the web app cannot skip it::
 
 ``recent=True`` combines it with :func:`arcilogger_api.security.require_recent_auth`. Raising
 ``privacy.notice_version`` asks everyone again.
+
+The text shown is the organisation's own (``privacy.notice_text_tr`` / ``_en``, stored by an
+administrator on the settings page and handed out by ``GET /auth/me``), or the web app's built-in
+draft while none is stored. A text change is accepted only with a new version
+(:func:`arcilogger_db.settings.check_settings_together`), so it always asks everyone again.
 """
 
 from __future__ import annotations
