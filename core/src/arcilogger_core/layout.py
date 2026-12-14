@@ -9,7 +9,9 @@
     vault/deletions/                           sealed deletion records and the chain anchor
     vault/renewals/                            renewal records and their tokens (re-stamping)
     exports/                                   evidence packages
-    state/                                     job state, service status files, clock samples
+    state/                                     job state, service status files, clock samples,
+                                               the installer's record of the collector's stops
+                                               (collector-maintenance.jsonl)
     state/requests/                            signed task requests of the browser
                                                administration and their results (ADR-0014)
     state/crl/                                 verified revocation lists (SİL/CRL) and their
@@ -89,6 +91,13 @@ class Layout:
     @property
     def collector_status(self) -> Path:
         return self.state / "collector-status.json"
+
+    @property
+    def collector_maintenance(self) -> Path:
+        """The collector's stops of each upgrade, repair and rollback, appended by the installer
+        only (one JSON line per stop and per start, UTC): Uyum Durumu card 1 shows the newest.
+        A crash, a power cut or a restart by hand never writes here."""
+        return self.state / "collector-maintenance.jsonl"
 
     @property
     def ingest_status(self) -> Path:

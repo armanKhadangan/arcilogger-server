@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
+import re
 import socket
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
@@ -19,6 +21,7 @@ from arcilogger_core.alerts import read_alerts
 from arcilogger_core.config import Config
 from arcilogger_core.layout import Layout
 from arcilogger_core.rawlog import parse_line
+from arcilogger_core.timeutil import utc_now
 
 FORTIGATE_LINE = (
     b'<189>date=2026-09-23 time=09:44:57 devname="FIREWALL-01" logid="0000000013" '
@@ -188,6 +191,91 @@ def test_run_stops_on_event(tmp_path: Path) -> None:
 
     asyncio.run(scenario())
     assert Layout(tmp_path).collector_status.exists()
+
+
+def test_status_names_when_the_collector_began_to_listen(tmp_path: Path) -> None:
+    """``listening_since``: the moment the sockets were bound, to the microsecond, in site time.
+    The installer reads it after every start of an upgrade, repair or rollback as the end of the
+    collector's stop (``state/collector-maintenance.jsonl``, Uyum Durumu card 1)."""
+    before = utc_now()
+
+    async def body(collector: Collector) -> None:
+        assert collector.stats.listening_since is not None
+        await _wait_for(lambda: Layout(tmp_path).collector_status.exists())
+
+    _with_collector(_config(tmp_path), body)
+    status = json.loads(Layout(tmp_path).collector_status.read_text(encoding="utf-8"))
+    listening = datetime.fromisoformat(status["listening_since"])
+    assert status["listening_since"].endswith("+03:00")
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}\+03:00", status["listening_since"])
+    assert before <= listening <= utc_now()
+    # Not the clock of the receive path: a test clock keeps its own sequence (constructor, then
+    # one call per message), and the started_at of the constructor stays as it was.
+    assert datetime.fromisoformat(status["started_at"]) <= listening
+
+
+def test_a_restart_loses_the_udp_sent_between_the_stop_and_listening_again(
+    tmp_path: Path,
+) -> None:
+    """The raw-log gap of an upgrade, measured on the real sockets: UDP sent while the collector
+    is stopped is lost for good (UDP does not resend, and nothing buffers it for the next
+    process), everything sent before the stop and after ``listening_since`` is written. The
+    installer records the stop request before it stops the service and the new process's
+    ``listening_since`` as the start, so the recorded window holds every lost datagram."""
+    layout = Layout(tmp_path)
+
+    def sent_now(sock: socket.socket, port: int, label: str) -> datetime:
+        at = utc_now()
+        # Windows reports the ICMP "port unreachable" of an earlier datagram on a later call.
+        with contextlib.suppress(OSError):
+            sock.sendto(f"<14>{label}".encode(), ("127.0.0.1", port))
+        return at
+
+    async def scenario() -> tuple[dict[str, datetime], datetime, datetime]:
+        sent: dict[str, datetime] = {}
+        first = Collector(_config(tmp_path))
+        await first.start()
+        assert first.udp_address is not None
+        port = first.udp_address[1]
+        base = _config(tmp_path)
+        again = base.model_copy(
+            update={"collector": base.collector.model_copy(update={"udp_port": port})}
+        )
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            for n in range(5):
+                sent[f"before-{n}"] = sent_now(sock, port, f"before-{n}")
+            await _wait_for(lambda: len(_spool_messages(tmp_path, "local")) == 5)
+            stop_requested = utc_now()  # what the installer records before Stop-Service
+            await first.stop()
+            for n in range(5):  # the program files are being replaced
+                sent[f"during-{n}"] = sent_now(sock, port, f"during-{n}")
+                await asyncio.sleep(0.01)
+            second = Collector(again)
+            await second.start()
+            try:
+                listening = second.stats.listening_since
+                assert listening is not None
+                for n in range(5):
+                    sent[f"after-{n}"] = sent_now(sock, port, f"after-{n}")
+                await _wait_for(lambda: len(_spool_messages(tmp_path, "local")) == 10)
+            finally:
+                await second.stop()
+        return sent, stop_requested, listening
+
+    sent, stop_requested, listening = asyncio.run(scenario())
+    messages = _spool_messages(tmp_path, "local")
+    written = {message.removeprefix(b"<14>").decode() for message in messages}
+    lost = set(sent) - written
+    assert lost == {f"during-{n}" for n in range(5)}, "UDP sent while stopped is lost"
+    assert all(stop_requested <= sent[label] <= listening for label in lost)
+    # The clock may tick only every 15.6 ms (Windows): a boundary can share its tick.
+    assert all(sent[f"before-{n}"] <= stop_requested for n in range(5))
+    assert all(sent[f"after-{n}"] >= listening for n in range(5))
+    status = json.loads(layout.collector_status.read_text(encoding="utf-8"))
+    assert datetime.fromisoformat(status["listening_since"]) == listening
+    # The measured gap: from the stop request to listening again (here a few milliseconds of
+    # stop and start; on the server the service stop, the program files and the rights).
+    assert listening - stop_requested > timedelta(0)
 
 
 def test_unknown_source_names_are_file_safe() -> None:

@@ -120,7 +120,8 @@ gönderici değil) bir kaynak (Ayarlar → Kaynaklar).
 `[[sources]] heartbeat_minutes`, varsayılan 15 dakika, ve içe aktarmanın son yüklediği zaman),
 toplayıcının durum dosyası `state\collector-status.json` (son alınan mesaj) ve etkin `R15:<kaynak>`
 uyarıları. Bir kaynağın en yeni mesajı bu ikisinin yenisidir; hesap Panel'in "Log alımı" kutusuyla
-aynıdır.
+aynıdır. **Son bakım kesintisi** satırı için kurulum programının toplayıcı duruşları kaydını
+`state\collector-maintenance.jsonl` okur (aşağıda).
 
 | Sıra | Durum | Koşul | Gerekçe |
 |---|---|---|---|
@@ -134,7 +135,33 @@ Satır 2, R15'in bekleme süreleri içindedir: worker başladıktan ya da kayna�
 kaynak kaydı oluştuktan `alerts.r15_never_seen_minutes` (60 dakika) sonra uyarır.
 
 Bilgiler: izlenen kaynak sayısı, veri gönderen, sessiz kaynakların adları, kalp atışı süresi
-("kaynağa göre, varsayılan 15 dk").
+("kaynağa göre, varsayılan 15 dk"), son bakım kesintisi.
+
+**Son bakım kesintisi.** Her yükseltme, onarım ve geri alma, program dosyaları ve izinler
+değiştirilirken toplayıcıyı durdurur; bu sürede UDP ile gönderilen loglar alınamaz (UDP yeniden
+göndermez, durmuş toplayıcının yerine onları saklayan da yoktur). Kurulum programı her duruşun
+başını (hizmeti durdurmadan hemen önceki an) ve sonunu (toplayıcının yeniden dinlemeye başladığı
+an: toplayıcının kendi saatiyle `state\collector-status.json` içindeki `listening_since`) olduğu
+anda `state\collector-maintenance.jsonl` dosyasına ekler (her olay bir JSON satırı, UTC).
+Başarısız olup önceki sürümü geri getiren ya da yarıda kesilen bir çalıştırma da yazdığını bırakır.
+Kart en yeni işlemi gösterir:
+
+| Durum | Gösterilen |
+|---|---|
+| Kayıt yok | "—" |
+| Bir duruş | "Yükseltme (0.5.1 → 0.5.2, 12.10.2026): toplayıcı 06:12:04–06:12:13 arasında durdu (9 sn); bu sürede UDP ile gönderilen loglar alınamadı." |
+| Birden çok duruş (ör. başarısız olup geri dönen bir yükseltme) | "Yükseltme (…): toplayıcı 2 kez durdu: 08:00:00–08:00:05, 08:01:00–08:01:01 (toplam 7 sn); bu sürelerde UDP ile gönderilen loglar alınamadı." |
+| Yeniden başlama kaydedilmedi | "Yükseltme (…): toplayıcı durdu (09:00:00–…); yeniden başladığı kaydedilmedi: kurulum programı yarıda kesilmiş ya da toplayıcı başlatılamamış olabilir. Bu sürede UDP ile gönderilen loglar alınamadı." |
+| Dosya okunamadı | "kayıt okunamadı (state\collector-maintenance.jsonl)" |
+
+İşlem "Yükseltme", "Onarım" (kurulu paketi yeniden çalıştırma; tek sürüm yazılır) ya da "Geri
+alma"dır. Süre yukarı yuvarlanır; başka bir güne geçen ucun tarihi de yazılır. Satır kartın
+durumunu değiştirmez. Çökme, elektrik kesintisi ya da hizmetin elle yeniden başlatılması bakım
+sayılmaz ve bu dosyaya yazılmaz (onları kart 1'in sessiz kaynak denetimi ve Kaynaklar sayfasının
+kayıt boşlukları gösterir). Toplayıcı yeniden başladıktan sonra 30 saniye içinde dinlediğini
+bildirmezse kurulum programı bir uyarı yazar ve duruşu açık bırakır: sonunu uydurmaz. Boşluğun
+hukuki anlamını hukuk müşavirinizle değerlendirin. Boşluğu küçültmek için TCP destekleyen
+kaynaklarda TCP ve `transport = "tcp"` kullanın ([KURULUM.md](KURULUM.md) bölüm 13).
 
 **Ne yapmalı?**
 

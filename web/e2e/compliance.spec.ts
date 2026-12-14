@@ -139,6 +139,11 @@ test.describe('Uyum Durumu', () => {
     expect(ADMIN_CARDS.find((item) => item.id === 'content_filter')?.alerts[0]?.rule).toBe(
       'R20-filter',
     );
+    // Card 1 names the collector's stop of the last upgrade (UYUM-DURUMU.md 2.1).
+    await expect(card(page, 'sources')).toContainText('Son bakım kesintisi');
+    await expect(card(page, 'sources')).toContainText(
+      /Yükseltme \(0\.5\.1 → 0\.5\.2, \d\d\.\d\d\.\d{4}\): toplayıcı \d\d:\d\d:\d\d–\d\d:\d\d:\d\d arasında durdu \(\d+ sn\); bu sürede UDP ile gönderilen loglar alınamadı\./,
+    );
 
     // The confirmation is on card 10 only; the wizard link while a card is not ok.
     await expect(page.getByRole('button', { name: 'Yapılandırma yedeğini aldım' })).toHaveCount(1);

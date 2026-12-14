@@ -111,6 +111,43 @@ SOURCES_OK: Final[Text] = (
     "All {n} watched sources sent data within their heartbeat.",
 )
 SOURCES_HEARTBEAT: Final[Text] = ("kaynağa göre, varsayılan 15 dk", "per source, default 15 min")
+#: The ``maintenance`` fact: the newest upgrade, repair or rollback of the installer's record
+#: (``state/collector-maintenance.jsonl``; UYUM-DURUMU.md 2.1). ``{stops}`` are the stops'
+#: start and end, "hh:mm:ss" joined by :data:`DASH` (an end on another day with its date, an
+#: open end "…").
+MAINTENANCE_OPERATIONS: Final[Mapping[str, Text]] = {
+    "upgrade": ("Yükseltme", "Upgrade"),
+    "repair": ("Onarım", "Repair"),
+    "rollback": ("Geri alma", "Rollback"),
+}
+MAINTENANCE_ONE: Final[Text] = (
+    "{operation} ({versions}, {day}): toplayıcı {stops} arasında durdu ({seconds} sn); bu "
+    "sürede UDP ile gönderilen loglar alınamadı.",
+    "{operation} ({versions}, {day}): the collector was stopped {stops} ({seconds} s); UDP "
+    "logs sent meanwhile were not received.",
+)
+MAINTENANCE_MANY: Final[Text] = (
+    "{operation} ({versions}, {day}): toplayıcı {count} kez durdu: {stops} (toplam {seconds} "
+    "sn); bu sürelerde UDP ile gönderilen loglar alınamadı.",
+    "{operation} ({versions}, {day}): the collector was stopped {count} times: {stops} "
+    "({seconds} s in total); UDP logs sent meanwhile were not received.",
+)
+MAINTENANCE_OPEN: Final[Text] = (
+    "{operation} ({versions}, {day}): toplayıcı durdu ({stops}); yeniden başladığı "
+    "kaydedilmedi: kurulum programı yarıda kesilmiş ya da toplayıcı başlatılamamış olabilir. "
+    "Bu sürede UDP ile gönderilen loglar alınamadı.",
+    "{operation} ({versions}, {day}): the collector was stopped ({stops}); its restart was not "
+    "recorded: the installer may have been interrupted or the collector may not have started. "
+    "UDP logs sent meanwhile were not received.",
+)
+MAINTENANCE_UNREADABLE: Final[Text] = (
+    "kayıt okunamadı (state\\collector-maintenance.jsonl)",
+    "the record could not be read (state\\collector-maintenance.jsonl)",
+)
+#: The end of a stop whose restart was not recorded.
+MAINTENANCE_OPEN_END: Final = "…"
+#: Between the start and the end of a stop: an en dash.
+DASH: Final = "\u2013"
 
 # -- card 2 seal_yesterday ------------------------------------------------------------------------
 
@@ -442,6 +479,7 @@ FACT_LABELS: Final[Mapping[ComplianceCardId, Mapping[str, Text]]] = {
         "active": ("Veri gönderen", "Sending"),
         "silent": ("Sessiz", "Silent"),
         "heartbeat": ("Kalp atışı süresi", "Heartbeat"),
+        "maintenance": ("Son bakım kesintisi", "Last maintenance gap"),
     },
     "seal_yesterday": {
         "day": ("Gün", "Day"),
