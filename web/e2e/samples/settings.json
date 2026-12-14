@@ -555,6 +555,23 @@
             "value": 1000
           },
           {
+            "default": 120,
+            "help_en": "R20-source-clock when the device times of a source's latest records differ from their receive times by a median of more than this. A starting value; verify on site.",
+            "help_tr": "Bir kaynağın son kayıtlarının cihaz zamanı alma zamanından ortanca olarak bundan fazla farklıysa R20-source-clock uyarısı. Başlangıç değeri; sahada doğrulayın.",
+            "is_default": true,
+            "key": "alerts.source_clock_limit_seconds",
+            "label_en": "Device clock limit (seconds)",
+            "label_tr": "Cihaz saati sınırı (saniye)",
+            "locked": false,
+            "max": 86400,
+            "min": 30,
+            "reauth": false,
+            "type": "integer",
+            "updated_at": null,
+            "updated_by": null,
+            "value": 120
+          },
+          {
             "default": 3,
             "help_en": "R20-job when a background job fails this many times in a row.",
             "help_tr": "Bir arka plan işi bu kadar kez art arda başarısız olursa R20-job uyarısı.",
@@ -759,7 +776,7 @@
             "min": 1,
             "reauth": false,
             "type": "integer",
-            "updated_at": "2026-11-14T10:38:55.585014Z",
+            "updated_at": "2026-12-13T22:14:46.789267Z",
             "updated_by": "capture",
             "value": 100
           },
@@ -793,7 +810,7 @@
             "min": 1,
             "reauth": false,
             "type": "integer",
-            "updated_at": "2026-11-14T10:38:58.138297Z",
+            "updated_at": "2026-12-13T22:14:52.916899Z",
             "updated_by": "capture",
             "value": 5
           },
@@ -827,7 +844,7 @@
             "min": null,
             "reauth": false,
             "type": "boolean",
-            "updated_at": "2026-11-14T10:38:56.464575Z",
+            "updated_at": "2026-12-13T22:14:49.575830Z",
             "updated_by": "capture",
             "value": false
           },
@@ -895,7 +912,7 @@
             "min": null,
             "reauth": false,
             "type": "object",
-            "updated_at": "2026-11-14T10:38:52.582218Z",
+            "updated_at": "2026-12-13T22:14:37.220374Z",
             "updated_by": "example",
             "value": {
               "dhcp61": 3600
@@ -1950,7 +1967,7 @@
             "min": 1,
             "reauth": false,
             "type": "integer",
-            "updated_at": "2026-11-14T10:39:03.152123Z",
+            "updated_at": "2026-12-13T22:15:06.006367Z",
             "updated_by": "capture",
             "value": 2
           },
@@ -2170,6 +2187,40 @@
             "updated_at": null,
             "updated_by": null,
             "value": "1"
+          },
+          {
+            "default": "",
+            "help_en": "The KVKK privacy notice text your organisation's legal counsel approved, as plain text (at most 20000 characters; a blank line separates paragraphs). While it is stored, the acceptance dialog shows this text without the draft marker; while it is empty, ARCILOGGER's draft text is shown. When the text changes, change the privacy notice version in the same save to a new version nobody accepted yet; everyone accepts the new text again.",
+            "help_tr": "Kuruluşunuzun hukuk müşavirince onaylanan KVKK bilgilendirme metni, düz metin olarak (en çok 20000 karakter; boş satır paragrafları ayırır). Kayıtlıyken onay penceresi bu metni taslak işareti olmadan gösterir; boşken ARCILOGGER'ın taslak metni gösterilir. Metin değiştiğinde aynı kayıtta aydınlatma metni sürümünü de henüz kimsenin kabul etmediği yeni bir sürüme değiştirin; herkes yeni metni yeniden kabul eder.",
+            "is_default": true,
+            "key": "privacy.notice_text_tr",
+            "label_en": "Privacy notice text (Turkish)",
+            "label_tr": "Aydınlatma metni (Türkçe)",
+            "locked": false,
+            "max": null,
+            "min": null,
+            "reauth": true,
+            "type": "string",
+            "updated_at": null,
+            "updated_by": null,
+            "value": ""
+          },
+          {
+            "default": "",
+            "help_en": "The English version of the same text; stored only together with the Turkish one. While it is empty, the English interface shows the Turkish text too. When it changes, the version must change as well.",
+            "help_tr": "Aynı metnin İngilizcesi; yalnızca Türkçe metinle birlikte kaydedilir. Boşken İngilizce arayüz de Türkçe metni gösterir. Değiştiğinde sürüm de değişmelidir.",
+            "is_default": true,
+            "key": "privacy.notice_text_en",
+            "label_en": "Privacy notice text (English, optional)",
+            "label_tr": "Aydınlatma metni (İngilizce, isteğe bağlı)",
+            "locked": false,
+            "max": null,
+            "min": null,
+            "reauth": true,
+            "type": "string",
+            "updated_at": null,
+            "updated_by": null,
+            "value": ""
           }
         ]
       },
@@ -2647,6 +2698,23 @@
             "value": 1000
           },
           {
+            "default": 120,
+            "help_en": "R20-source-clock when the device times of a source's latest records differ from their receive times by a median of more than this. A starting value; verify on site.",
+            "help_tr": "Bir kaynağın son kayıtlarının cihaz zamanı alma zamanından ortanca olarak bundan fazla farklıysa R20-source-clock uyarısı. Başlangıç değeri; sahada doğrulayın.",
+            "is_default": true,
+            "key": "alerts.source_clock_limit_seconds",
+            "label_en": "Device clock limit (seconds)",
+            "label_tr": "Cihaz saati sınırı (saniye)",
+            "locked": false,
+            "max": 86400,
+            "min": 30,
+            "reauth": false,
+            "type": "integer",
+            "updated_at": null,
+            "updated_by": null,
+            "value": 120
+          },
+          {
             "default": 3,
             "help_en": "R20-job when a background job fails this many times in a row.",
             "help_tr": "Bir arka plan işi bu kadar kez art arda başarısız olursa R20-job uyarısı.",
@@ -2851,7 +2919,7 @@
             "min": 1,
             "reauth": false,
             "type": "integer",
-            "updated_at": "2026-11-14T10:39:13.130246Z",
+            "updated_at": "2026-12-13T22:15:41.749984Z",
             "updated_by": "tolga",
             "value": 150
           },
@@ -2885,7 +2953,7 @@
             "min": 1,
             "reauth": false,
             "type": "integer",
-            "updated_at": "2026-11-14T10:38:58.138297Z",
+            "updated_at": "2026-12-13T22:14:52.916899Z",
             "updated_by": "capture",
             "value": 5
           },
@@ -2919,7 +2987,7 @@
             "min": null,
             "reauth": false,
             "type": "boolean",
-            "updated_at": "2026-11-14T10:38:56.464575Z",
+            "updated_at": "2026-12-13T22:14:49.575830Z",
             "updated_by": "capture",
             "value": false
           },
@@ -2987,7 +3055,7 @@
             "min": null,
             "reauth": false,
             "type": "object",
-            "updated_at": "2026-11-14T10:38:52.582218Z",
+            "updated_at": "2026-12-13T22:14:37.220374Z",
             "updated_by": "example",
             "value": {
               "dhcp61": 3600
@@ -4042,7 +4110,7 @@
             "min": 1,
             "reauth": false,
             "type": "integer",
-            "updated_at": "2026-11-14T10:39:03.152123Z",
+            "updated_at": "2026-12-13T22:15:06.006367Z",
             "updated_by": "capture",
             "value": 2
           },
@@ -4262,6 +4330,40 @@
             "updated_at": null,
             "updated_by": null,
             "value": "1"
+          },
+          {
+            "default": "",
+            "help_en": "The KVKK privacy notice text your organisation's legal counsel approved, as plain text (at most 20000 characters; a blank line separates paragraphs). While it is stored, the acceptance dialog shows this text without the draft marker; while it is empty, ARCILOGGER's draft text is shown. When the text changes, change the privacy notice version in the same save to a new version nobody accepted yet; everyone accepts the new text again.",
+            "help_tr": "Kuruluşunuzun hukuk müşavirince onaylanan KVKK bilgilendirme metni, düz metin olarak (en çok 20000 karakter; boş satır paragrafları ayırır). Kayıtlıyken onay penceresi bu metni taslak işareti olmadan gösterir; boşken ARCILOGGER'ın taslak metni gösterilir. Metin değiştiğinde aynı kayıtta aydınlatma metni sürümünü de henüz kimsenin kabul etmediği yeni bir sürüme değiştirin; herkes yeni metni yeniden kabul eder.",
+            "is_default": true,
+            "key": "privacy.notice_text_tr",
+            "label_en": "Privacy notice text (Turkish)",
+            "label_tr": "Aydınlatma metni (Türkçe)",
+            "locked": false,
+            "max": null,
+            "min": null,
+            "reauth": true,
+            "type": "string",
+            "updated_at": null,
+            "updated_by": null,
+            "value": ""
+          },
+          {
+            "default": "",
+            "help_en": "The English version of the same text; stored only together with the Turkish one. While it is empty, the English interface shows the Turkish text too. When it changes, the version must change as well.",
+            "help_tr": "Aynı metnin İngilizcesi; yalnızca Türkçe metinle birlikte kaydedilir. Boşken İngilizce arayüz de Türkçe metni gösterir. Değiştiğinde sürüm de değişmelidir.",
+            "is_default": true,
+            "key": "privacy.notice_text_en",
+            "label_en": "Privacy notice text (English, optional)",
+            "label_tr": "Aydınlatma metni (İngilizce, isteğe bağlı)",
+            "locked": false,
+            "max": null,
+            "min": null,
+            "reauth": true,
+            "type": "string",
+            "updated_at": null,
+            "updated_by": null,
+            "value": ""
           }
         ]
       },
@@ -4309,7 +4411,7 @@
     ]
   },
   "meta": {
-    "captured_at": "2026-10-13T04:01:34.643590+00:00",
+    "captured_at": "2026-10-13T04:04:15.328000+00:00",
     "clock": "2026-10-13T07:00:00+03:00",
     "info": "captured by web/scripts/capture_api_samples.py; do not edit",
     "site_day": "2026-10-09",

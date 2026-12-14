@@ -2,7 +2,7 @@
 
 # Log saklama ve imha politikası (taslak)
 
-> Bu belge bir **taslaktır** ve hukuki görüş değildir. ARCILOGGER'ın bu sürümde (MVP) kayıtları
+> Bu belge bir **taslaktır** ve hukuki görüş değildir. ARCILOGGER'ın bu sürümde kayıtları
 > **gerçekte** nerede ve ne kadar süre tuttuğunu, neyi nasıl imha ettiğini ve neyin henüz imha
 > edilmediğini anlatır; süreler ve imha aralıkları şirket ve hukuk müşaviri tarafından
 > belirlenmelidir. ARCILOGGER, 5651 yükümlülüklerini desteklemek için tasarlanmıştır; hukuki

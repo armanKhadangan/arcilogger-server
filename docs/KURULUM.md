@@ -2061,7 +2061,9 @@ arızası hepsini birlikte kaybettirir. Mümkünse ikinci bir iç disk ekleyip `
 açın (bölüm 10, "Replika") ve gece yedeklerini sunucu dışına kopyalayın
 ([YEDEKLEME.md](YEDEKLEME.md) bölüm 4); yedeklerin nereye gideceği sahibin kararıdır. Windows'un
 özellik güncellemeleri de bu diskte yer ister: boş alanı düzenli denetleyin
-([ILK-ADIMLAR.md](ILK-ADIMLAR.md)). Daha sonra bir Windows Server'a taşıma yordamı henüz yazılmadı.
+([ILK-ADIMLAR.md](ILK-ADIMLAR.md)). Daha sonra bir Windows Server'a geçiş, var olan yedek, geri
+yükleme ve kurulum adımlarından yapılan bir sunucu değişikliğidir; sahada henüz denenmedi:
+[ISLETIM.md](ISLETIM.md) bölüm 10.
 
 **Arayüzü bu bilgisayarda açmak.** Caddy, Windows'un sertifika deposuna dokunmaz. Tarayıcıyı
 ARCILOGGER bilgisayarının kendisinde açacaksanız kök sertifikayı burada da kurun ve

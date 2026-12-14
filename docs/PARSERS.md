@@ -1,6 +1,6 @@
 # Ayrıştırıcılar / Parsers
 
-> Durum: M2, iş paketi B1. Kod: `ingest/src/arcilogger_ingest/parsers/`. Sözleşme:
+> Kod: `ingest/src/arcilogger_ingest/parsers/`. Sözleşme:
 > [MVP-CONTRACTS.md](MVP-CONTRACTS.md) bölüm 4. Tablolar ve sütunlar:
 > [DATA-MODEL.md](DATA-MODEL.md) ve `db/src/arcilogger_db/models.py`.
 

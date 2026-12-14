@@ -414,6 +414,8 @@ Ne yapmalı:
   (`license_revoked`). İptal edilmiş bir lisans `invalid` durumundadır ve yüklenmez.
 - Aynı sunucuda veritabanı geri yükleme ya da ARCILOGGER'ı yeniden kurma lisansı geçersiz kılmaz
   (bağlayan sunucu kimliğidir, kurulum kimliği yalnızca bilgidir).
+- Sunucu değişikliğinin bütün adımları (yedek, kasa, kurulum, lisans): [ISLETIM.md](ISLETIM.md)
+  bölüm 9.
 
 ## 10. Saat ve güvenilen zaman
 

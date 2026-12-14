@@ -346,7 +346,8 @@ kept it) from the offline medium into `C:\ProgramData\ARCILOGGER\`, and the `cad
 the installer keeps an existing key and configuration; (3) bring the vault back from the replica
 into `D:\ARCILOGGER\vault`; (4) run the installer; (5) restore the newest dump into a new database
 as above and switch ARCILOGGER to it. This order is **to be verified on site**; try it in the
-first drill.
+first drill. Notes for a planned server change while the old server still runs, and for the move
+from Windows 11 to Windows Server: [OPERATIONS.md](OPERATIONS.md) sections 9 and 10.
 
 ## 6. Restore drill (every three months)
 

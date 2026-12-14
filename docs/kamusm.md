@@ -1,8 +1,7 @@
 # Kamu SM zaman damgası / Kamu SM time stamping
 
-> Durum: **taslak (M1, MVP'de güncellendi)**. Bilinen gerçekler Kamu SM'nin kendi sayfalarından alınmıştır
-> (12.10.2026). "Açık" olarak işaretli konular Kamu SM **test sunucusunda** netleştirilecek ve bu
-> belge güncellenecektir.
+> Bilinen gerçekler Kamu SM'nin kendi sayfalarından alınmıştır (12.10.2026). "Açık" olarak
+> işaretli konular Kamu SM **test sunucusunda** netleştirilecek ve bu belge güncellenecektir.
 
 ## 1. Bilinen gerçekler
 
@@ -175,8 +174,8 @@ ARCILOGGER'ın test belirteçleri `openssl ts -verify` ile otomatik testlerde de
 ## 6. Uzun süreli geçerlilik
 
 Zaman damgası, TSA sertifikası geçerli olduğu sürece geçerlidir. Her gün durum kaydına
-`tsa_cert_not_after` yazılır. Sertifikanın bitimine 180 gün kala yenileme manifesti (etkilenen
-manifestlerin ve belirteçlerin özetleri) yeni bir damgayla mühürlenecektir — **sonraki bir
-sürümde**. Bu sürümde Uyum Durumu sayfasının 5. kartı son damganın TSA sertifikasının bitiş
-tarihini ve kalan gününü gösterir; 180 gün kala **Dikkat**, süre dolduysa **Sorun** olur
-([UYUM-DURUMU.md](UYUM-DURUMU.md) bölüm 2.5).
+`tsa_cert_not_after` yazılır. `Renew` görevi, sertifikanın bitimine `[tsa] renew_before_days`
+(varsayılan 180) gün kala etkilenen damgaların özetlerini bir yenileme kaydında yeni bir damgayla
+mühürler ([ZAMAN-DAMGASI.md](ZAMAN-DAMGASI.md) bölüm 3). Uyum Durumu sayfasının 5. kartı son
+damganın TSA sertifikasının bitiş tarihini ve kalan gününü gösterir; 180 gün kala **Dikkat**, süre
+dolduysa **Sorun** olur ([UYUM-DURUMU.md](UYUM-DURUMU.md) bölüm 2.5).

@@ -40,7 +40,7 @@ ekleyin ([KURULUM.md](KURULUM.md) bölüm 7.1).
 | 9 | `<arcilogger>` | Replika hedefi (`[replica] target`, ör. bir NAS) | TCP 445 | Replika (ikinci kopya) | Replika açıksa |
 | 10 | `<arcilogger>` | Ağın DNS sunucuları | UDP/TCP 53 | Ad çözümleme | Evet |
 | 11 | `<arcilogger>` | Windows Update | TCP 443 | Güncellemeler (bakım penceresinde) | Bakım penceresinde |
-| 12 | `<arcilogger>` | SMTP sunucusu | TCP 587 (ya da `[smtp] port`) | Uyarı e-postaları ([UYARILAR.md](UYARILAR.md)); rapor e-postaları (M4) | `[smtp]` ayarlanınca |
+| 12 | `<arcilogger>` | SMTP sunucusu | TCP 587 (ya da `[smtp] port`) | Uyarı e-postaları ([UYARILAR.md](UYARILAR.md)); rapor e-postaları ([KULLANIM-RAPORLARI.md](KULLANIM-RAPORLARI.md)) | `[smtp]` ayarlanınca |
 
 TLS'li syslog (TCP 6514) şimdilik kullanılmıyor; gerekirse ayrıca açılacak.
 

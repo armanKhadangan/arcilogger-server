@@ -1,12 +1,12 @@
 # Denetçi Kılavuzu / Auditor Guide
 
-> Durum: **MVP — kanıt paketi (web arayüzünden ve komut satırından), 5651 raporu ve bağımsız
+> Kapsam: **kanıt paketi (web arayüzünden ve komut satırından), 5651 raporu ve bağımsız
 > doğrulayıcı**. ARCILOGGER, 5651 sayılı Kanun ve İnternet
 > Toplu Kullanım Sağlayıcıları Hakkında Yönetmelik kapsamındaki yükümlülükleri **desteklemek için
 > tasarlanmıştır**; hukuki uygunluk iddiasında bulunmaz. Kayıtların ve bu kılavuzun hukuki
 > değerlendirmesi için bir hukuk danışmanına başvurun.
 >
-> Status: **MVP — evidence packages (web interface and command line), the 5651 report and the
+> Scope: **evidence packages (web interface and command line), the 5651 report and the
 > standalone verifier**. ARCILOGGER is *designed to support* the
 > obligations of Law 5651; it does not claim legal compliance. English version: [below](#english).
 

@@ -1924,8 +1924,9 @@ together. If you can, add a second internal disk as `D:` (section 1) or pass ano
 `-DataRoot`. At least enable the replica (e.g. to a NAS; section 10, "Replica") and copy the nightly
 dumps off the server ([BACKUP.md](BACKUP.md) section 4); where the backups go is the owner's
 decision. Windows feature updates need space on that disk too: check the free space regularly
-([FIRST-STEPS.md](FIRST-STEPS.md)). A procedure to move to a Windows Server later has not been
-written yet.
+([FIRST-STEPS.md](FIRST-STEPS.md)). A later move to Windows Server is a server change made from the
+existing backup, restore and installation steps; it is not rehearsed in the field yet:
+[OPERATIONS.md](OPERATIONS.md) section 10.
 
 **Opening the interface on this PC.** Caddy does not touch the Windows certificate store. To use a
 browser on the ARCILOGGER PC itself, install the root certificate there too and use

@@ -346,7 +346,9 @@ okumadan önce) onda `SELECT timescaledb_post_restore();` çalıştırın; kurul
 klasörünü de aynı yere kopyalayın — kurulum programı var olan anahtarı ve yapılandırmayı korur;
 (3) kasayı replikadan `D:\ARCILOGGER\vault` klasörüne geri getirin; (4) kurulum programını
 çalıştırın; (5) en yeni yedeği bölüm 5'e göre yeni bir veritabanına geri yükleyip ARCILOGGER'ı
-ona geçirin. Bu sıra **sahada doğrulanacaktır**; ilk tatbikatta deneyin.
+ona geçirin. Bu sıra **sahada doğrulanacaktır**; ilk tatbikatta deneyin. Eski sunucu hâlâ
+çalışırken yapılan planlı bir sunucu değişikliği ve Windows 11'den Windows Server'a geçiş için
+ek notlar: [ISLETIM.md](ISLETIM.md) bölüm 9 ve 10.
 
 ## 6. Geri yükleme tatbikatı (üç ayda bir)
 

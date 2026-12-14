@@ -86,6 +86,10 @@ departmanlar ve sunucu ayarları kurulumdan sonra web arayüzünde tanımlanır
   [docs/ILK-ADIMLAR.md](docs/ILK-ADIMLAR.md) (English: [docs/FIRST-STEPS.md](docs/FIRST-STEPS.md));
   Ayarlar sayfaları ve konsolda kalanlar: [docs/AYARLAR.md](docs/AYARLAR.md) (English:
   [docs/SETTINGS.md](docs/SETTINGS.md)).
+- İşletim (günlük, haftalık, aylık ve yıllık işler, uyarılar, sunucu değişikliği, Windows 11'den
+  Windows Server'a geçiş): [docs/ISLETIM.md](docs/ISLETIM.md) (English:
+  [docs/OPERATIONS.md](docs/OPERATIONS.md)); veritabanı yedeği ve geri yükleme:
+  [docs/YEDEKLEME.md](docs/YEDEKLEME.md) (English: [docs/BACKUP.md](docs/BACKUP.md)).
 - Lisans ve etkinleştirme (modüller, deneme, istek kodu, bakım süresi):
   [docs/LISANS.md](docs/LISANS.md) (English: [docs/LICENSING.md](docs/LICENSING.md)); lisans
   verenin aracı (yalnızca hak sahibi için, pakete girmez):
@@ -99,8 +103,8 @@ departmanlar ve sunucu ayarları kurulumdan sonra web arayüzünde tanımlanır
 
 ## Durum
 
-Bu sürüm (0.5.2): MVP (M2/M3'ün temel parçaları, kimlik doğrulama ve denetim kaydı (M6'dan),
-Windows kurulum programı (M7'den)), ardından eklenenler (Wave 0–5), 0.3.0'ın eklentileri
+Bu sürüm (0.5.2): ilk sürümün temel işlevleri (toplama, mühürleme, 5651 sorgusu, kimlik doğrulama
+ve denetim kaydı, Windows kurulum programı), ardından eklenenler (Wave 0–5), 0.3.0'ın eklentileri
 (masaüstü simgesi ve bildirim alanı, Veritabanı sayfası, yedeklerin NAS kopyası, verilerle
 birlikte kaldırma), 0.3.1–0.3.3'ün TÜRKTRUST ve kurulum düzeltmeleri ve 0.4.0'ın kolay kurulumu
 (PostgreSQL kurulumla gelir, kurulum soruları pencerelerde, TÜRKTRUST varsayılan, kurulum sonunda
@@ -108,19 +112,23 @@ otomatik denetim, e-posta sağlayıcı seçimi), 0.4.1'in düzeltmeleri (web'dek
 e-posta bağlantı noktası açıklaması), 0.5.0'ın güvenlik kuralları (Wave 6: R01–R19 güvenlik
 kuralları ve kural motoru, Ayarlar → Güvenlik kuralları düzenleyicisi, webhook'lar, cihaz saati
 uyarısı), 0.5.1'in düzeltmeleri (R13/R14 bir telafi sırasında) ve 0.5.2'nin düzeltmeleri (hizmet
-durdurulurken Canlı Akış'ın kapanış denetim kaydı, react-router güvenlik güncellemesi). Tablo her
-aşamanın bugünkü durumunu gösterir ([CHANGELOG.md](CHANGELOG.md), "0.5.2").
+durdurulurken Canlı Akış'ın kapanış denetim kaydı, react-router güvenlik güncellemesi). Tablo
+alan alan bugün çalışanları gösterir ([CHANGELOG.md](CHANGELOG.md), "0.5.2").
 
-| Aşama | Kapsam | Durum |
-|---|---|---|
-| M0 | Depo iskeleti, CI, kod standartları, tasarım belirteçleri, bileşen kiti | ✅ |
-| M1 | Syslog toplayıcı, ham kayıt, mühürleme (Kamu SM), doğrulama, zincir, replika, saklama | ✅ |
-| M2 | Ayrıştırıcılar, veritabanı, arama, canlı akış, kaynaklar | ✅ FortiGate/MikroTik ayrıştırıcıları, veritabanı, ingest (spool → PostgreSQL), Panel, Arama, Canlı Akış ve Kaynaklar sayfaları ([docs/ARAMA.md](docs/ARAMA.md)); TimescaleDB ve Windows üzerindeki arama hız ölçümleri CI'da bekleniyor |
-| M3 | Kira zaman çizelgesi, NAT dizini, 5651 sorgu, PDF rapor, kanıt paketi | kısmen — ✅ kira zaman çizelgesi, 5651 Sorgu + resmi PDF rapor, Kanıt Paketleri, Mühürleme sayfası, Cihazlar ve Kişiler sayfası, bağımsız doğrulayıcı |
-| M4 | Kullanım analitiği, zamanlanmış raporlar, e-posta | kısmen — ✅ kullanım analizi motoru ve API'si ([docs/KULLANIM.md](docs/KULLANIM.md)), zamanlanmış kullanım raporları (HTML e-posta, PDF, Excel; [docs/KULLANIM-RAPORLARI.md](docs/KULLANIM-RAPORLARI.md)), Raporlar sayfası (zamanlamalar, şimdi çalıştır, önizleme, gönderim geçmişi), Kullanım sayfası |
-| M5 | Güvenlik kuralları (20 kural), uyarılar | kısmen — ✅ R15 (log kaynağı sessiz) ve R20 sistem denetimleri, uyarı e-postası, Güvenlik sayfası (uyarı listesi, durum akışı, notlar, atama, Kanıt sekmesi, son 30 gün; [docs/UYARILAR.md](docs/UYARILAR.md)), R01–R19 güvenlik kuralları ve kural motoru, kural düzenleyici (Ayarlar → Güvenlik kuralları), webhook'lar (0.5.0); R03, R04, R06, R16, R17 ve R19'un okuduğu log biçimleri sahada doğrulanmayı bekliyor |
-| M6 | Yetkilendirme, 2FA, denetim kaydı, uyum sayfası, ayarlar, ilk kurulum sihirbazı | ✅ kullanıcılar ve roller, TOTP, zincirli denetim kaydı (Denetim Kaydı sayfası), ilk yönetici kurulumu, tarayıcıdan yönetim (Ayarlar sayfaları, Kamu SM sihirbazı, Şimdi mühürle, Kontör sorgula; [docs/AYARLAR.md](docs/AYARLAR.md)), uyum sayfası (Uyum Durumu, Uyum Durumu Raporu), Sistem sayfası, ilk kurulum sihirbazı (Ayarlar → İlk kurulum sihirbazı); [docs/UYUM-DURUMU.md](docs/UYUM-DURUMU.md) |
-| M7 | Sağlamlaştırma, Windows kurulum programı, yedekleme/geri yükleme, belgeler | kısmen — ✅ Windows kurulum programı (çevrimdışı paket, yükseltme, geri alma), yük üreteci, gece veritabanı yedeği ve geri yükleme ([docs/YEDEKLEME.md](docs/YEDEKLEME.md)); `ISLETIM.md` yok |
+| Alan | Bugün çalışan |
+|---|---|
+| Toplama ve kanıt | Syslog toplayıcı, ham kayıt, mühürleme (TÜRKTRUST ya da Kamu SM), doğrulama, zincir, replika, saklama, yeniden damgalama ve iptal listeleri ([docs/ZAMAN-DAMGASI.md](docs/ZAMAN-DAMGASI.md)) |
+| Ayrıştırma, veritabanı, arama | FortiGate/MikroTik ayrıştırıcıları, veritabanı, ingest (spool → PostgreSQL), Panel, Arama, Canlı Akış ve Kaynaklar sayfaları ([docs/ARAMA.md](docs/ARAMA.md)) |
+| 5651 sorgusu | Kira zaman çizelgesi, 5651 Sorgu + resmi PDF rapor, Kanıt Paketleri, Mühürleme sayfası, Cihazlar ve Kişiler sayfası, bağımsız doğrulayıcı |
+| Kullanım ve raporlar | Kullanım analizi motoru ve API'si ([docs/KULLANIM.md](docs/KULLANIM.md)), zamanlanmış kullanım raporları (HTML e-posta, PDF, Excel; [docs/KULLANIM-RAPORLARI.md](docs/KULLANIM-RAPORLARI.md)), Raporlar sayfası (zamanlamalar, şimdi çalıştır, önizleme, gönderim geçmişi), Kullanım sayfası |
+| Uyarılar ve güvenlik kuralları | R15 (log kaynağı sessiz) ve R20 sistem denetimleri, uyarı e-postası, Güvenlik sayfası (uyarı listesi, durum akışı, notlar, atama, Kanıt sekmesi, son 30 gün; [docs/UYARILAR.md](docs/UYARILAR.md)), R01–R19 güvenlik kuralları ve kural motoru, kural düzenleyici (Ayarlar → Güvenlik kuralları), webhook'lar |
+| Kullanıcılar, denetim, yönetim | Kullanıcılar ve roller, TOTP, zincirli denetim kaydı (Denetim Kaydı sayfası), ilk yönetici kurulumu, tarayıcıdan yönetim (Ayarlar sayfaları, Kamu SM sihirbazı, Şimdi mühürle, Kontör sorgula; [docs/AYARLAR.md](docs/AYARLAR.md)), Uyum Durumu, Uyum Durumu Raporu, Sistem sayfası, ilk kurulum sihirbazı (Ayarlar → İlk kurulum sihirbazı); [docs/UYUM-DURUMU.md](docs/UYUM-DURUMU.md) |
+| Kurulum ve işletim | Windows kurulum programı (çevrimdışı paket, yükseltme, geri alma), yük üreteci, gece veritabanı yedeği ve geri yükleme ([docs/YEDEKLEME.md](docs/YEDEKLEME.md)), işletim kılavuzu ([docs/ISLETIM.md](docs/ISLETIM.md)) |
+
+Bekleyenler: NAT dizini; TimescaleDB ve Windows üzerindeki arama hız ölçümleri CI'da bekleniyor;
+R03, R04, R06, R16, R17 ve R19'un okuduğu log biçimleri sahada doğrulanmayı bekliyor; sunucu
+değişikliği ve Windows 11'den Windows Server'a geçiş sahada henüz denenmedi
+([docs/ISLETIM.md](docs/ISLETIM.md) bölüm 9.4).
 
 Yer tutucu sayfalar: **yok**. Çalışan sayfalar: Panel, Arama, Canlı Akış, Canlı Durum, Kaynaklar,
 5651 Sorgu, Kullanım, Güvenlik, Mühürleme, Kanıt Paketleri, Cihazlar ve Kişiler, Raporlar, Uyum

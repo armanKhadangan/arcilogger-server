@@ -1,6 +1,6 @@
 # TÜRKTRUST zaman damgası / TÜRKTRUST time stamping
 
-> Durum: **taslak (Wave 5)**. TÜRKTRUST hakkında bilinenler TÜRKTRUST'ın e-postasından ve ürün
+> TÜRKTRUST hakkında bilinenler TÜRKTRUST'ın e-postasından ve ürün
 > sahibinin 2.11.2026 tarihli kararından gelir. **"Sahada doğrula"** ile işaretli konular sahada,
 > TÜRKTRUST hesabıyla netleştirilecek ve bu belge güncellenecektir. T1, T3, T4, T5 ve T2'nin yanlış
 > parola kısmı 8.11.2026'da bir TÜRKTRUST test hesabıyla, üretim sunucusundan alınan gerçek bir
@@ -349,7 +349,7 @@ gider. Mümkünse HTTPS'e dönün."
 
 ## English
 
-> Status: **draft (Wave 5)**. What is known about TÜRKTRUST comes from TÜRKTRUST's e-mail and from
+> What is known about TÜRKTRUST comes from TÜRKTRUST's e-mail and from
 > the product owner's decision of 2 November 2026. Items marked **"sahada doğrula"** (verify on
 > site) will be settled on site with a TÜRKTRUST account, and this document will be updated. T1,
 > T3, T4, T5 and the wrong-password part of T2 were confirmed on site on 8 November 2026 with a
