@@ -48,6 +48,7 @@ from arcilogger_api.auth.accounts import (
     open_session,
     privacy_accepted,
     privacy_required,
+    privacy_texts,
     privacy_version,
     recovery_codes_left,
     register_failure,
@@ -677,6 +678,12 @@ class PrivacyStatus(BaseModel):
     version: str
     accepted: bool
     required: bool
+    #: The organisation's own notice text (``privacy.notice_text_tr`` / ``_en``, plain text);
+    #: ``null`` while none is stored (the web app then shows its built-in draft) and for a session
+    #: that has not passed its second factor yet. ``text_en`` is ``null`` without an English text
+    #: (the Turkish one is shown in both languages).
+    text_tr: str | None
+    text_en: str | None
 
 
 class SessionInfo(BaseModel):
@@ -723,10 +730,12 @@ def me(db: DbSession, config: ConfigDep, current: PendingMfaUserDep) -> Me:
             required=settings.totp_required(user.role),
             recovery_codes_left=recovery_codes_left(db, user.id) if user.totp_enabled else 0,
         ),
-        privacy_notice=PrivacyStatus(
-            version=version,
+        privacy_notice=_privacy_status(
+            db,
+            version,
             accepted=privacy_accepted(db, user.id, version),
             required=privacy_required(user.role),
+            with_text=current.mfa_passed,
         ),
         idle_timeout_minutes=settings.idle_minutes,
         session=SessionInfo(
@@ -760,7 +769,20 @@ def accept_privacy_notice(
             details={"version": version},
             ip=client_ip(request),
         )
-    return PrivacyStatus(version=version, accepted=True, required=privacy_required(current.role))
+    return _privacy_status(
+        db, version, accepted=True, required=privacy_required(current.role), with_text=True
+    )
+
+
+def _privacy_status(
+    db: Session, version: str, *, accepted: bool, required: bool, with_text: bool
+) -> PrivacyStatus:
+    """The notice status, with the organisation's text (:func:`privacy_texts`) for a session
+    that passed its second factor."""
+    text_tr, text_en = privacy_texts(db) if with_text else (None, None)
+    return PrivacyStatus(
+        version=version, accepted=accepted, required=required, text_tr=text_tr, text_en=text_en
+    )
 
 
 # -- first-run setup ------------------------------------------------------------------------------

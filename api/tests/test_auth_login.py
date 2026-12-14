@@ -118,7 +118,14 @@ def test_login_without_second_factor(
         "required": False,
         "recovery_codes_left": 0,
     }
-    assert me["privacy_notice"] == {"version": "1", "accepted": False, "required": True}
+    # No organisation text stored: the dialog shows the built-in draft (text_* null).
+    assert me["privacy_notice"] == {
+        "version": "1",
+        "accepted": False,
+        "required": True,
+        "text_tr": None,
+        "text_en": None,
+    }
     assert me["idle_timeout_minutes"] == 15
     assert (me["must_change_password"], me["next"]) == (False, "privacy_notice")
     assert me["user"]["role_label_tr"] == "Rapor İzleyici"
@@ -452,13 +459,26 @@ def test_privacy_notice_acceptance(
     user = make_user("hr", password=PASSWORD)
     assert _login(client, user.username).json()["next"] == "privacy_notice"
     me = client.get("/api/v1/auth/me").json()
-    assert me["privacy_notice"] == {"version": "1", "accepted": False, "required": True}
+    # No organisation text stored: the dialog shows the built-in draft (text_* null).
+    assert me["privacy_notice"] == {
+        "version": "1",
+        "accepted": False,
+        "required": True,
+        "text_tr": None,
+        "text_en": None,
+    }
     stale = client.post("/api/v1/auth/privacy-notice", json={"version": "0"})
     assert (stale.status_code, stale.json()["error"]["code"]) == (409, "notice_outdated")
     for _ in range(2):  # idempotent: one row, one audit entry
         accepted = client.post("/api/v1/auth/privacy-notice", json={"version": "1"})
         assert accepted.status_code == 200
-        assert accepted.json() == {"version": "1", "accepted": True, "required": True}
+        assert accepted.json() == {
+            "version": "1",
+            "accepted": True,
+            "required": True,
+            "text_tr": None,
+            "text_en": None,
+        }
     assert client.get("/api/v1/auth/me").json()["next"] == "done"
     with app_session_factory() as session:
         rows = list(session.scalars(select(PrivacyNoticeAcceptance)))

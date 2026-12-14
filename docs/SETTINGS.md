@@ -120,6 +120,28 @@ privacy (`privacy.*`), the retention periods and the pseudonyms of the anonymous
 e-mail recipients and lowest severity; cancelling a held change, **Revert** and the diagnostics
 package ([SECURITY.md](SECURITY.md) section 7).
 
+**KVKK privacy notice text** (group "Sessions, passwords and privacy": `privacy.notice_text_tr`,
+the optional `privacy.notice_text_en` and `privacy.notice_version`): the text of the notice every
+user who sees person-level data accepts. ARCILOGGER puts no text into these settings; while they
+are empty the acceptance dialog shows the built-in draft text with the marker "Taslak — hukuk
+müşaviri onayı gerekir" (draft, requires approval by legal counsel). Paste the text your
+organisation's legal counsel approved as plain text: at most 20000 characters per language, a
+blank line separates paragraphs, HTML or Markdown is not interpreted (it is shown as typed),
+control characters (other than line breaks and tabs) and direction-changing format characters
+are refused. While a text is stored, the dialog shows it without the draft marker; the English
+interface shows the English text, or the Turkish one when there is none. The English text cannot
+be stored without the Turkish one. The text (also emptying it to go back to the built-in draft)
+changes only **in the same save** as a change of `privacy.notice_version` to a new version no
+user has accepted yet (`setting_notice_version_required`), so everyone accepts the new text
+again. A version users accepted before cannot be taken again (`setting_notice_version_used`):
+that acceptance was for another text. Only an administrator changes these settings, after
+entering the password again within the last 5 minutes; every change is written to the audit log
+with its old and new value (`settings.change`). The console command `arcilogger-db settings set`
+changes one setting at a time and therefore cannot change the text: store it on the web page,
+together with the version. Writing the text and having it approved is the organisation's task;
+the text under [legal/](legal/aydinlatma-metni-taslak.md) is a draft that needs legal counsel's
+approval.
+
 The **Search and live tail** group (`search.*`, `live.*`; [ADR-0015](adr/0015-search-live-sources.md))
 holds the limits of the Arama and Canlı Akış pages: every request has a time budget and every
 user a share, so that no search or tail competes with loading the logs (ingest). The values are

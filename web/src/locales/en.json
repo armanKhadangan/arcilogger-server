@@ -272,6 +272,7 @@
       "audit": "Views and exports of personal data, and your acceptance of this notice, are written to the audit log.",
       "storage": "The data is kept on the company's own server, is not transferred abroad and is destroyed at the end of the retention period. See the company's privacy notice and retention and deletion policy for details."
     },
+    "organisationText": "Privacy notice text",
     "version": "Notice version: {{version}}",
     "readConfirm": "I have read and understood this notice.",
     "accept": "I accept"
@@ -464,6 +465,7 @@
       "min": "At least {{min}}.",
       "range": "Between {{min}} and {{max}}.",
       "onePerLine": "One value per line.",
+      "textLength": "{{length}} / {{max}} characters",
       "default": "Default: {{value}}",
       "changed": "Last changed: {{by}}, {{time}}",
       "reset": "Back to the default",
@@ -510,6 +512,7 @@
         "serverSecondsMin": "The lease time must be at least {{min}} seconds.",
         "integerList": "Write one whole number of 0 or more per line.",
         "object": "Enter a valid JSON object.",
+        "textTooLong": "At most {{max}} characters are allowed.",
         "breakCount": "$t(settings.application.weekdays.{{day}}): at most {{max}} breaks a day.",
         "breakTime": "$t(settings.application.weekdays.{{day}}): enter the break times as HH:MM (e.g. 12:30).",
         "breakShort": "$t(settings.application.weekdays.{{day}}): each break must last at least {{min}} minutes.",

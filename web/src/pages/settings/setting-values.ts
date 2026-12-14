@@ -11,7 +11,7 @@
  */
 
 import type { SettingOut, SettingValue } from '@/lib/settings-types';
-import { EMAIL_PATTERN } from '@/lib/validation';
+import { codePointLength, EMAIL_PATTERN } from '@/lib/validation';
 
 import { EGRESSES_KEY, rowsFromValue, valueFromRows, type EgressRow } from './egress-model';
 import { integerError, parseInteger } from './settings-validation';
@@ -70,6 +70,15 @@ export const LEASE_DEFAULT_KEY = 'lease.default_seconds';
 /** The least lease time of a server when the group does not carry `lease.default_seconds`. */
 const SERVER_SECONDS_MIN = 60;
 export const SEVERITY_KEY = 'alerts.email_min_severity';
+/**
+ * The organisation's own KVKK notice text (finding E3): multi-line plain text, at most this many
+ * characters (`PRIVACY_NOTICE_TEXT_MAX` of `arcilogger_db.settings`, counted as code points).
+ */
+export const NOTICE_TEXT_KEYS: readonly string[] = [
+  'privacy.notice_text_tr',
+  'privacy.notice_text_en',
+];
+export const NOTICE_TEXT_MAX = 20_000;
 export const TOTP_ROLES_KEY = 'auth.totp_required_roles';
 /** Lists of e-mail addresses. */
 const EMAIL_LISTS = new Set(['alerts.email_recipients']);
@@ -224,6 +233,11 @@ export function withServerBounds(settings: readonly SettingOut[]): readonly Sett
   );
 }
 
+/** A notice text as the server stores it: line ends as `\n`, trimmed (`_notice_text`). */
+export function noticeText(draft: string): string {
+  return draft.replace(/\r\n?/g, '\n').trim();
+}
+
 /** The value a draft stands for, or the i18n key of its problem. */
 export function fromDraft(
   setting: Pick<SettingOut, 'key' | 'type' | 'min' | 'max'> & { value?: SettingOut['value'] },
@@ -262,6 +276,12 @@ export function fromDraft(
       value[server] = seconds;
     }
     return { value };
+  }
+  if (NOTICE_TEXT_KEYS.includes(key)) {
+    const text = noticeText(draftText(draft));
+    return codePointLength(text) > NOTICE_TEXT_MAX
+      ? { error: 'settings.application.errors.textTooLong', params: { max: NOTICE_TEXT_MAX } }
+      : { value: text };
   }
   if (key === EGRESSES_KEY && Array.isArray(draft)) {
     const result = valueFromRows(draft as EgressRow[]);

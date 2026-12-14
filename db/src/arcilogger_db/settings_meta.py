@@ -21,7 +21,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 
-from arcilogger_db.settings import DEFAULT_SETTINGS, INTEGER_RANGES, LOCKED_KEYS, REAUTH_KEYS
+from arcilogger_db.settings import (
+    DEFAULT_SETTINGS,
+    INTEGER_RANGES,
+    LOCKED_KEYS,
+    PRIVACY_NOTICE_TEXT_MAX,
+    REAUTH_KEYS,
+)
 
 SettingType = Literal["boolean", "integer", "string", "string_list", "integer_list", "object"]
 
@@ -1004,6 +1010,33 @@ _SECURITY = _group(
         "herkes metni yeniden kabul eder.",
         "The version of the KVKK privacy notice users must accept; after a change everyone "
         "accepts it again.",
+    ),
+    (
+        "privacy.notice_text_tr",
+        "Aydınlatma metni (Türkçe)",
+        "Privacy notice text (Turkish)",
+        "Kuruluşunuzun hukuk müşavirince onaylanan KVKK bilgilendirme metni, düz metin olarak (en "
+        f"çok {PRIVACY_NOTICE_TEXT_MAX} karakter; boş satır paragrafları ayırır). Kayıtlıyken "
+        "onay penceresi bu metni taslak işareti olmadan gösterir; boşken ARCILOGGER'ın taslak "
+        "metni gösterilir. Metin "
+        "değiştiğinde aynı kayıtta aydınlatma metni sürümünü de henüz kimsenin kabul etmediği "
+        "yeni bir sürüme değiştirin; herkes yeni metni yeniden kabul eder.",
+        "The KVKK privacy notice text your organisation's legal counsel approved, as plain text "
+        f"(at most {PRIVACY_NOTICE_TEXT_MAX} characters; a blank line separates paragraphs). "
+        "While it is stored, the acceptance dialog shows this text without the draft marker; "
+        "while it is empty, ARCILOGGER's draft text is shown. When the text changes, change the "
+        "privacy notice version in the same save to a new version nobody accepted yet; everyone "
+        "accepts the new text again.",
+    ),
+    (
+        "privacy.notice_text_en",
+        "Aydınlatma metni (İngilizce, isteğe bağlı)",
+        "Privacy notice text (English, optional)",
+        "Aynı metnin İngilizcesi; yalnızca Türkçe metinle birlikte kaydedilir. Boşken İngilizce "
+        "arayüz de Türkçe metni gösterir. Değiştiğinde sürüm de değişmelidir.",
+        "The English version of the same text; stored only together with the Turkish one. While "
+        "it is empty, the English interface shows the Turkish text too. When it changes, the "
+        "version must change as well.",
     ),
 )
 

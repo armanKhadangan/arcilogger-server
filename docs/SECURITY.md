@@ -37,7 +37,10 @@
   `data_dir` ve `secrets_dir` değerlerini hiçbir zaman değiştiremez. Sınırlar (kaynak ağları,
   beklemeler, kapatma) yalnızca yöneticilerin yazabildiği `admin\policy.json` dosyasındadır.
 - Kişisel veri gören roller **KVKK bilgilendirmesini** onaylamadan kişi düzeyinde veri döndüren
-  uç noktalara erişemez (sunucu tarafında zorunlu, `require_privacy_notice`).
+  uç noktalara erişemez (sunucu tarafında zorunlu, `require_privacy_notice`). Metin, kuruluşun
+  ayarlara düz metin olarak kaydettiği kendi metnidir (`privacy.notice_text_tr`/`_en`; yalnızca
+  yönetici, parola onayıyla ve henüz kimsenin kabul etmediği yeni bir sürümle değiştirir; denetim
+  kaydına yazılır); kayıtlı metin yoksa taslak işaretli yerleşik metin gösterilir.
 - **Arama ve Canlı Akış** (bölüm 15, [ARAMA.md](ARAMA.md)): sorgular yalnızca POST gövdesinde
   taşınır (adres satırında ve erişim kayıtlarında kişisel veri yoktur), her arama salt okunur bir
   işlemde ve bağlı parametrelerle çalışır ve yanıttan önce denetim kaydına yazılır; dışa aktarma
@@ -119,7 +122,9 @@ web app what to show:
    `password_change_required`, except `/auth/me`, `/auth/password` and `/auth/logout`.
 4. `GET /auth/me` returns the user, role with Turkish/English label, permissions (empty until the
    second factor passed), `must_change_password`, TOTP status (`passed`, `enabled`, `required`,
-   `recovery_codes_left`), the privacy notice status, `idle_timeout_minutes`, the session's
+   `recovery_codes_left`), the privacy notice status (`version`, `accepted`, `required`, and the
+   organisation's own notice text `text_tr`/`text_en` once the second factor passed, `null`
+   while none is stored; section 7a), `idle_timeout_minutes`, the session's
    start/absolute end/last re-authentication, `next` and `site_name` (the organisation name of
    `arcilogger.toml`, `""` while it is not set; the sidebar shows it). It also answers a session
    that waits for TOTP, so a reloaded sign-in page knows which step to show.
@@ -304,7 +309,14 @@ current KVKK notice version (`privacy.notice_version`) when the role sees person
 (`usage.person`, `usage.anonymous`, `lookup.run` or `search.read`: all four roles — admin,
 auditor, hr and viewer, which sees names since the owner decision of 2026-10-20). Otherwise 403
 `privacy_notice_required`; the web app shows the notice, calls `POST /auth/privacy-notice` and
-repeats the request. Permissions are checked first (403 `forbidden`). **Every endpoint that
+repeats the request. The notice shown is the organisation's own text, which an administrator
+stores as plain text in the settings `privacy.notice_text_tr` (optionally
+`privacy.notice_text_en`; at most 20000 characters each, rendered as text, never as markup), or
+the built-in draft marked as a draft while none is stored. Those settings are in `REAUTH_KEYS`
+and audited as `settings.change`; a text change is accepted only together with a new
+`privacy.notice_version` that no user accepted yet, and no version users accepted before can be
+taken again (`arcilogger_db.settings.check_settings_together`), so a changed text is always
+accepted again. Permissions are checked first (403 `forbidden`). **Every endpoint that
 returns person-level data must use it** (search, live tail, 5651 lookup and its report,
 person-level usage reports), so neither an API client nor a bug in the web app can skip the
 notice:
