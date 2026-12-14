@@ -11026,10 +11026,20 @@ def test_database_restore_puts_a_0020_dump_in_place_of_a_0021_database(
         assert [e["name"] for e in state_again["replaced_databases"]] == [replaced, second]
         assert state_again["replaced_databases"][0] == entry
     finally:
-        for database in names():
-            with admin.connect() as connection:
-                connection.execute(text(f'DROP DATABASE IF EXISTS "{database}" WITH (FORCE)'))
+        leftovers = names()
         admin.dispose()
+        # A replaced database holds the rows written after the dump, so an autovacuum worker
+        # may still be in it: the test role (not a superuser) may not end that session, and a
+        # bare DROP ... WITH (FORCE) fails ("permission denied to terminate process", #361).
+        # The shared helper retries until the worker is done.
+        from arcilogger_db.testing import TestServer
+
+        cleanup = TestServer(TEST_PG)
+        try:
+            for database in leftovers:
+                cleanup.drop_database(database)
+        finally:
+            cleanup.dispose()
 
 
 TSDB_PG = os.environ.get("ARCILOGGER_TSDB_PG")
