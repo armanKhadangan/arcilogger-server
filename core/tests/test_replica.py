@@ -7,11 +7,15 @@
 * One bad file does not stop the others (the manifest and its token still reach the replica).
 * An SMB target with ``replica.user`` is connected with the stored ``replica.password``
   (never printed, never in an alert) and disconnected afterwards.
+* A vault restored from the replica (BACKUP.md section 5) keeps its deletion records, the chain
+  anchor its oldest day needs and its renewal records; retention on it finishes the restored
+  records in their order, and nothing on the replica is deleted.
 """
 
 from __future__ import annotations
 
 import io
+import json
 import shutil
 from datetime import date, timedelta
 from pathlib import Path
@@ -20,11 +24,20 @@ from typing import IO, Any
 import pytest
 
 from arcilogger_core.alerts import read_alerts
+from arcilogger_core.chain import sealed_days, verify_range
 from arcilogger_core.cli import main
+from arcilogger_core.config import Config
 from arcilogger_core.evidence.standalone import verify as sv
+from arcilogger_core.layout import Layout
+from arcilogger_core.renewal import renewal_status
 from arcilogger_core.replica import STAGING, replicate_day, replicate_due
+from arcilogger_core.retention import RetentionResult, run_retention
 from arcilogger_core.seal import sha256_file
 from arcilogger_core.smbshare import ShareError, connected, unc_root
+from arcilogger_core.timeutil import site_day
+from arcilogger_core.tsa.mock import MockTsaProvider
+
+from .renewal_world import CNA, day_token_path, make_world
 
 
 def _seal(world: Any, days: list[date]) -> None:
@@ -115,6 +128,170 @@ def test_a_different_file_is_never_overwritten_and_the_rest_is_copied(
     assert [a["severity"] for a in _replica_alerts(world)] == ["critical"]
     replicate_day(world.layout, days[0], target)  # the hourly task runs again
     assert len(_replica_alerts(world)) == 1  # one alert per problem
+
+
+# -- a vault restored from the replica (BACKUP.md section 5) ---------------------------------------
+
+
+def _replica_task(world: Any, target: Path) -> int:
+    """One run of the Replica task (``arcilogger-core replica``) with ``target`` as the share."""
+    config = world.root / "replica-task.toml"
+    config.write_text(
+        f'data_dir = "{Path(world.config.data_dir).as_posix()}"\n'
+        f'[replica]\nenabled = true\ntarget = "{target.as_posix()}"\n',
+        encoding="utf-8",
+    )
+    return main(["--config", str(config), "replica"])
+
+
+def _retain(world: Any, config: Config | None = None) -> RetentionResult:
+    return run_retention(
+        config or world.config,
+        provider=MockTsaProvider(world.tsa),
+        roots=[world.tsa.root_certificate],
+        clock=world.clock,
+    )
+
+
+def _restore(target: Path, root: Path) -> Layout:
+    """The server is lost: the vault of a new data directory is copied back from the replica."""
+    shutil.copytree(target, root / "vault", ignore=shutil.ignore_patterns(STAGING))
+    return Layout(root)
+
+
+def _standalone(world: Any, folder: Path, tmp_path: Path) -> sv.Report:
+    roots = tmp_path / "roots"
+    roots.mkdir(exist_ok=True)
+    (roots / "root.pem").write_bytes((world.tsa.state_dir / "root.pem").read_bytes())
+    with sv.open_package(folder) as package:
+        return sv.verify_package(package, deep=False, roots_dir=roots)
+
+
+def test_a_vault_restored_from_the_replica_keeps_its_deletion_records_and_chain(
+    world: Any, days: list[date], tmp_path: Path
+) -> None:
+    """The replica was switched on after retention had deleted the first day, and retention
+    deleted the second one since: the replica carries both records and the anchor its own
+    oldest day links to (the first day), not the vault's present one (the second day)."""
+    _seal(world, days)
+    world.reconfigure(retention={"enabled": True, "days": 730, "batch_days": 1})
+    world.set_now(days[1] + timedelta(days=730))
+    first = _retain(world).record
+    target = tmp_path / "nas"
+    assert _replica_task(world, target) == 0  # the second and third day
+    world.set_now(days[2] + timedelta(days=730))
+    second = _retain(world).record
+    assert first is not None
+    assert second is not None
+    assert _replica_task(world, target) == 0  # the next hourly run
+
+    restored = _restore(target, tmp_path / "restored")
+    assert sealed_days(restored) == days[1:]
+    checks = verify_range(restored, days[1:], [world.tsa.root_certificate], deep=True)
+    assert all(c.ok for c in checks), [(c.day, c.errors) for c in checks]
+    copied = target / "deletions"
+    for name in (first, f"{first}.zd", second, f"{second}.zd"):
+        assert (copied / name).is_file(), name
+        assert sha256_file(copied / name) == sha256_file(world.layout.deletions / name)
+    anchor = json.loads((copied / "chain-anchor.json").read_bytes())
+    assert (anchor["day"], anchor["record"]) == (days[0].isoformat(), first)
+    assert json.loads(world.layout.chain_anchor.read_bytes())["day"] == days[1].isoformat()
+    report = _standalone(world, target, tmp_path)
+    assert report.passed, [(f.code, f.en) for f in report.findings if f.level == "fail"]
+    assert "chain-anchor" in {f.code for f in report.findings}
+    assert _replica_task(world, target) == 0  # nothing new: no copy, no alert
+    assert _replica_alerts(world) == []
+    # Retention on the restored vault deletes the second day again, by its own record.
+    result = _retain(world, world.config.model_copy(update={"data_dir": restored.root}))
+    assert (result.error, result.deleted, result.resumed) == (None, [days[1]], second)
+    checks = verify_range(restored, days[2:], [world.tsa.root_certificate], deep=True)
+    assert all(c.ok for c in checks), [(c.day, c.errors) for c in checks]
+    assert restored.chain_anchor.read_bytes() == world.layout.chain_anchor.read_bytes()
+
+
+def test_records_follow_the_rules_of_the_day_files_and_leftovers_stay_behind(
+    world: Any, days: list[date], tmp_path: Path
+) -> None:
+    """A record that differs on the replica is never overwritten (one critical alert); its
+    token, copied first, is there; files of a run in progress, a token without its record and
+    the sealing's markers are not copied."""
+    _seal(world, days[:2])
+    world.reconfigure(retention={"enabled": True, "days": 730, "batch_days": 1})
+    world.set_now(days[1] + timedelta(days=730))
+    record = _retain(world).record
+    assert record is not None
+    folder = world.layout.deletions
+    leftovers = ["2028-10-12-imha.json.part", "2028-10-13-imha.json.zd", "2028-10-10-imha.sealed"]
+    for name in leftovers:
+        (folder / name).write_bytes(b"{}")
+    target = tmp_path / "nas"
+    victim = target / "deletions" / record
+    victim.parent.mkdir(parents=True)
+    victim.write_bytes(b"tampered, longer than nothing")
+    assert _replica_task(world, target) == 1
+    assert victim.read_bytes() == b"tampered, longer than nothing"
+    copied = sorted(p.name for p in victim.parent.iterdir())
+    assert copied == [record, f"{record}.zd"]  # no anchor while a record is missing
+    assert [a["severity"] for a in _replica_alerts(world)] == ["critical"]
+    assert _replica_task(world, target) == 1  # the hourly task runs again
+    assert len(_replica_alerts(world)) == 1  # one alert per problem
+    assert not list((target / STAGING).rglob("*.part"))
+
+
+def test_a_vault_restored_from_the_replica_keeps_its_renewal_records(tmp_path: Path) -> None:
+    rw = make_world(tmp_path)
+    rw.set_now(CNA - timedelta(days=100))
+    name = f"{site_day(rw.clock.now).isoformat()}-1"
+    rw.write_renewal(name, [rw.day_entry()], rw.legal_provider(CNA + timedelta(days=1825)))
+    target = tmp_path / "nas"
+    assert _replica_task(rw.world, target) == 0
+    restored = _restore(target, tmp_path / "restored")
+    report = renewal_status(restored, rw.world.config, rw.roots, CNA + timedelta(days=1))
+    (day,) = [token for token in report.tokens if token.path == day_token_path()]
+    # The day's TSA certificate has expired; the restored renewal still covers its token.
+    assert (day.status, day.covered_by) == ("covered", f"renewals/{name}.json")
+    for copied in (f"{name}.json", f"{name}.json.zd"):
+        assert sha256_file(target / "renewals" / copied) == sha256_file(
+            rw.layout.renewals_dir / copied
+        )
+
+
+def test_retention_on_a_restored_vault_finishes_the_restored_records_in_their_order(
+    world: Any, days: list[date], tmp_path: Path
+) -> None:
+    """A replica that holds every day (WORM): the restored vault holds the deleted days again,
+    with the records that deleted them. Retention, when it is enabled there, finishes those
+    records oldest first, as it finishes an interrupted run: no new record, the chain verifies
+    after the run, and the replica keeps every day."""
+    _seal(world, days)
+    target = tmp_path / "nas"
+    assert _replica_task(world, target) == 0  # all three days
+    world.reconfigure(retention={"enabled": True, "days": 730, "batch_days": 1})
+    world.set_now(days[1] + timedelta(days=730))
+    first = _retain(world).record
+    world.set_now(days[2] + timedelta(days=730))
+    second = _retain(world).record
+    assert _replica_task(world, target) == 0
+    # The replica's chain starts at the first day: it needs no anchor.
+    assert not (target / "deletions" / "chain-anchor.json").exists()
+
+    root = tmp_path / "restored"
+    restored = _restore(target, root)
+    roots = [world.tsa.root_certificate]
+    assert sealed_days(restored) == days  # the deleted days are back
+    assert all(c.ok for c in verify_range(restored, days, roots))
+    result = _retain(world, world.config.model_copy(update={"data_dir": root}))
+    assert result.error is None, result.error
+    assert (result.deleted, result.resumed, result.record) == (days[:2], second, second)
+    assert sorted(p.name for p in restored.deletions.glob("*-imha.json")) == sorted(
+        [str(first), str(second)]
+    )
+    assert sealed_days(restored) == days[2:]
+    checks = verify_range(restored, days[2:], roots, deep=True)
+    assert all(c.ok for c in checks), [(c.day, c.errors) for c in checks]
+    assert sorted(p.name for p in target.rglob("manifest-*.json")) == [
+        f"manifest-{day.isoformat()}.json" for day in days
+    ]
 
 
 # -- SMB credentials -----------------------------------------------------------------------------

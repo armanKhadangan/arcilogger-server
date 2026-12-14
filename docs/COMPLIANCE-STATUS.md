@@ -124,7 +124,8 @@ Sources).
 `[[sources]] heartbeat_minutes`, default 15 minutes, and the time ingest last loaded from it), the
 collector's status file `state\collector-status.json` (the last message received) and the active
 `R15:<source>` alerts. A source's newest message is the later of the two; the computation is the
-same as the Panel's "Log alımı" (log intake) box.
+same as the Panel's "Log alımı" (log intake) box. For the **Last maintenance gap** line it reads
+the installer's record of the collector's stops, `state\collector-maintenance.jsonl` (below).
 
 | Row | State | Condition | Reason |
 |---|---|---|---|
@@ -138,7 +139,33 @@ the worker started or the source's row was created; a source that never sent ale
 `alerts.r15_never_seen_minutes` (60 minutes) after its row was created.
 
 Facts: watched sources, sending, the names of the silent ones, heartbeat ("per source, default
-15 min").
+15 min"), last maintenance gap.
+
+**Last maintenance gap.** Every upgrade, repair and rollback stops the collector while the program
+files and the rights are replaced; UDP logs sent meanwhile are not received (UDP does not resend,
+and nothing keeps them while the collector is stopped). The installer appends the start of each
+stop (the moment right before it stops the service) and its end (the moment the collector listens
+again: `listening_since` in `state\collector-status.json`, on the collector's own clock) to
+`state\collector-maintenance.jsonl` as they happen (one JSON line per event, UTC). A run that fails
+and puts the previous version back, or one that is cut off, keeps what it wrote. The card shows
+the newest run:
+
+| Case | Shown |
+|---|---|
+| No record | "—" |
+| One stop | "Upgrade (0.5.1 → 0.5.2, 12.10.2026): the collector was stopped 06:12:04–06:12:13 (9 s); UDP logs sent meanwhile were not received." |
+| Several stops (e.g. an upgrade that failed and went back) | "Upgrade (…): the collector was stopped 2 times: 08:00:00–08:00:05, 08:01:00–08:01:01 (7 s in total); UDP logs sent meanwhile were not received." |
+| Restart not recorded | "Upgrade (…): the collector was stopped (09:00:00–…); its restart was not recorded: the installer may have been interrupted or the collector may not have started. UDP logs sent meanwhile were not received." |
+| File unreadable | "the record could not be read (state\collector-maintenance.jsonl)" |
+
+The operation is "Upgrade", "Repair" (running the installed bundle again; one version is shown) or
+"Rollback". The duration is rounded up; an end on another day shows its date too. The line does
+not change the card's state. A crash, a power cut or a restart of the service by hand is no
+maintenance and is not written there (card 1's check of silent sources and the record gaps of the
+Kaynaklar page show those). If the collector does not report that it listens within 30 seconds
+after it was started again, the installer writes a warning and leaves the stop open: it does not
+invent its end. Assess what the gap means legally with your legal counsel. To make it smaller, use
+TCP and `transport = "tcp"` for the sources that support it ([INSTALL.md](INSTALL.md) section 13).
 
 **What to do.**
 

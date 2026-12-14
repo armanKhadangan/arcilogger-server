@@ -155,7 +155,15 @@ describe('Cihazlar ve Kişiler — permission gating', () => {
 
   it('asks the API for person data only after the KVKK notice was accepted', async () => {
     const calls = serve(
-      makeMe('admin', { privacy_notice: { version: '1', accepted: false, required: true } }),
+      makeMe('admin', {
+        privacy_notice: {
+          version: '1',
+          accepted: false,
+          required: true,
+          text_tr: null,
+          text_en: null,
+        },
+      }),
     );
     renderApp('/devices?tab=persons');
     expect(await screen.findByRole('dialog', { name: /KVKK/ })).toBeVisible();

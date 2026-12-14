@@ -3,8 +3,10 @@ and the PDF (contract D3).
 
 :func:`compute_status` builds every card from what the evidence tasks and services already
 record — the vault and ``state/`` (through :class:`arcilogger_api.sealinfo.VaultView` and the
-Panel's helpers of :mod:`arcilogger_api.routers.dashboard`), ``search_counts``, ``job_runs``, the
-audit log and the active alerts. It never asks a device or Kamu SM and never writes.
+Panel's helpers of :mod:`arcilogger_api.routers.dashboard`; card 1 also the installer's record
+of the collector's stops, ``state/collector-maintenance.jsonl``), ``search_counts``,
+``job_runs``, the audit log and the active alerts. It never asks a device or Kamu SM and never
+writes.
 
 * **Evaluation:** a card tries the conditions of its table in order; the first that holds gives
   the tone and the reason, none gives ``ok`` with the ``ok`` reason.
@@ -23,6 +25,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
@@ -337,8 +340,130 @@ def card_sources(ctx: CardContext) -> ComplianceCard:
         fact("sources", "active", str(box.sources_active)),
         fact("sources", "silent", names(silent)),
         fact("sources", "heartbeat", texts.SOURCES_HEARTBEAT),
+        fact("sources", "maintenance", maintenance_gap(ctx.layout)),
     ]
     return build(ctx, "sources", verdict, facts, alerts)
+
+
+@dataclass(frozen=True)
+class CollectorStop:
+    """One stop of the collector: the installer's stop request and the moment the collector
+    listened again (``None``: not recorded)."""
+
+    stopped: datetime
+    started: datetime | None
+
+
+@dataclass(frozen=True)
+class MaintenanceRun:
+    """One upgrade, repair or rollback of ``state/collector-maintenance.jsonl``."""
+
+    operation: str
+    from_version: str
+    to_version: str
+    stops: tuple[CollectorStop, ...]
+
+
+def _maintenance_line(raw: bytes) -> dict[str, Any] | None:
+    """A line the installer wrote (``Write-CollectorMaintenanceLine``), else ``None``."""
+    try:
+        entry = json.loads(raw)
+    except ValueError:  # also a torn last line and bytes that are not UTF-8
+        return None
+    if not isinstance(entry, dict) or entry.get("schema") != 1:
+        return None
+    if entry.get("operation") not in texts.MAINTENANCE_OPERATIONS:
+        return None
+    if entry.get("event") not in ("stop", "start") or moment(entry.get("at")) is None:
+        return None
+    fields = ("run", "from_version", "to_version")
+    if not all(isinstance(entry.get(key), str) and entry[key] for key in fields):
+        return None
+    return entry
+
+
+def last_maintenance(layout: Layout) -> MaintenanceRun | None:
+    """The newest run of the installer's record of the collector's stops (``None``: none).
+
+    A run is the lines of one installer run (``run``), the newest the one with the last stop in
+    the file; a ``start`` closes the run's open stop. Lines that are not the
+    installer's (a torn last line, a hand edit) are skipped. Raises ``OSError`` when the file
+    exists but cannot be read.
+    """
+    try:
+        raw = layout.collector_maintenance.read_bytes()
+    except FileNotFoundError:
+        return None
+    runs: dict[str, tuple[dict[str, Any], list[tuple[datetime, datetime | None]]]] = {}
+    for line in raw.splitlines():
+        entry = _maintenance_line(line)
+        if entry is None:
+            continue
+        at = moment(entry["at"])
+        if at is None:  # pragma: no cover - checked by _maintenance_line
+            continue
+        if entry["event"] == "stop":
+            # A run counts from its stops: the newest is the last one moved to the end here.
+            first, stops = runs.pop(entry["run"], (entry, []))
+            stops.append((at, None))
+            runs[entry["run"]] = (first, stops)
+        elif entry["run"] in runs:
+            stops = runs[entry["run"]][1]
+            stopped, started = stops[-1]
+            if started is None and at >= stopped:
+                stops[-1] = (stopped, at)
+    if not runs:
+        return None
+    first, stops = list(runs.values())[-1]
+    return MaintenanceRun(
+        operation=str(first["operation"]),
+        from_version=str(first["from_version"]),
+        to_version=str(first["to_version"]),
+        stops=tuple(CollectorStop(stopped=s, started=e) for s, e in stops),
+    )
+
+
+def maintenance_gap(layout: Layout) -> Text | str:
+    """Card 1's ``maintenance`` fact (UYUM-DURUMU.md 2.1): the newest run's stops, or "—"."""
+    try:
+        run = last_maintenance(layout)
+    except OSError:
+        log.warning("cannot read %s", layout.collector_maintenance, exc_info=True)
+        return texts.MAINTENANCE_UNREADABLE
+    if run is None:
+        return texts.NONE
+    first_day = site_day(run.stops[0].stopped)
+
+    def clock(value: datetime | None) -> str:
+        if value is None:
+            return texts.MAINTENANCE_OPEN_END
+        if site_day(value) != first_day:
+            return format_datetime(value)
+        return to_site(value).strftime("%H:%M:%S")
+
+    stops = ", ".join(
+        f"{clock(stop.stopped)}{texts.DASH}{clock(stop.started)}" for stop in run.stops
+    )
+    versions = (
+        run.from_version
+        if run.from_version == run.to_version
+        else f"{run.from_version} → {run.to_version}"
+    )
+    params: dict[str, object] = {
+        "operation": texts.MAINTENANCE_OPERATIONS[run.operation],
+        "versions": versions,
+        "day": format_date(first_day),
+        "stops": stops,
+        "count": len(run.stops),
+    }
+    if any(stop.started is None for stop in run.stops):
+        return fill(texts.MAINTENANCE_OPEN, **params)
+    # Rounded up: the page never shows a gap shorter than the one recorded.
+    params["seconds"] = math.ceil(
+        sum((stop.started - stop.stopped).total_seconds() for stop in run.stops if stop.started)
+    )
+    one = len(run.stops) == 1
+    return fill(texts.MAINTENANCE_ONE if one else texts.MAINTENANCE_MANY, **params)
 
 
 # -- card 2: yesterday's seal ---------------------------------------------------------------------

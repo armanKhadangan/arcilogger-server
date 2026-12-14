@@ -34,7 +34,10 @@ could not be unlocked/deleted) is finished by the next run before it plans anyth
 (:func:`unfinished_record`): the anchor is set from that record and the days it lists that are
 still in the vault are deleted — after checking that their manifests and tokens are still the
 ones the record describes. Until then the worker reports the record as ``incomplete`` (never as
-a deletion).
+a deletion). Normally only the newest record can be unfinished (a run finishes it before it
+writes a new one); a vault restored from the replica (BACKUP.md section 5), which keeps every day,
+holds the days of several records again, and they are finished oldest first, in the order they
+were written, so the anchor only moves forward.
 """
 
 from __future__ import annotations
@@ -183,12 +186,12 @@ def _listed_days(record: Path) -> list[dict[str, Any]]:
 def unfinished_record(
     layout: Layout, roots: Sequence[x509.Certificate], *, require_critical_eku: bool = True
 ) -> Path | None:
-    """The newest record whose time stamp verifies and that still lists a day in the vault.
+    """The oldest record whose time stamp verifies and that still lists a day in the vault.
 
     A record without a verifying token (left by a version before the ``.part`` naming) is
     never finished: it never authorised a deletion.
     """
-    for record in reversed(records(layout)):
+    for record in records(layout):
         listed = []
         for entry in _listed_days(record):
             try:
@@ -239,14 +242,20 @@ def _fail(
     return result
 
 
-def _write_anchor(layout: Layout, record: Path, last: dict[str, Any]) -> None:
+def anchor_data(record_name: str, entry: dict[str, Any]) -> bytes:
+    """The chain anchor (canonical JSON) once ``entry``'s day is deleted under the record
+    ``record_name``; the replica writes the same bytes (:mod:`arcilogger_core.replica`)."""
     anchor = {
-        "day": last["day"],
-        "manifest_sha256": last["manifest_sha256"],
-        "token_sha256": last["token_sha256"],
-        "record": record.name,
+        "day": entry["day"],
+        "manifest_sha256": entry["manifest_sha256"],
+        "token_sha256": entry["token_sha256"],
+        "record": record_name,
     }
-    data = canonical_json(anchor)
+    return canonical_json(anchor)
+
+
+def _write_anchor(layout: Layout, record: Path, last: dict[str, Any]) -> None:
+    data = anchor_data(record.name, last)
     if layout.chain_anchor.exists():
         if layout.chain_anchor.read_bytes() == data:
             return
@@ -367,13 +376,17 @@ def run_retention(
 
     eku = config.tsa.require_critical_eku
     result.discarded = recover(layout, roots, require_critical_eku=eku)
-    pending = unfinished_record(layout, roots, require_critical_eku=eku)
-    if pending is not None:
+    finished: set[str] = set()
+    while (pending := unfinished_record(layout, roots, require_critical_eku=eku)) is not None:
+        if pending.name in finished:
+            break
+        finished.add(pending.name)
         result.resumed = pending.name
         result.record = pending.name
+        already = len(result.deleted)
         if not _finish(layout, pending, result):
             return result
-        _deleted_alert(layout, result.deleted, pending)
+        _deleted_alert(layout, result.deleted[already:], pending)
         cutoff, days = plan(layout, config, site_day(now))
         result.candidates = days
     if not days:

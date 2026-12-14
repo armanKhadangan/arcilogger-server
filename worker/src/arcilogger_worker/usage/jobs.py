@@ -219,7 +219,9 @@ def reattribute(
                 todo.append((day, reason))
         session.rollback()
     for day, reason in todo:
-        if time.monotonic() - started > budget.total_seconds():
+        # ">=": Windows' monotonic clock moves in ~15.6 ms steps, so with "budget 0" a run can
+        # find no time elapsed and rebuild a day it was told to leave for the next run.
+        if time.monotonic() - started >= budget.total_seconds():
             report.more = True
             report.skipped.append(day.isoformat())
             continue

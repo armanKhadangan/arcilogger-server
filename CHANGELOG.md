@@ -16,6 +16,32 @@ versions follow [Semantic Versioning](https://semver.org/).
   stops when the Python packages differ from `uv.lock` or a package declares no licence and ships
   no licence text; a package without a licence text is listed and reported
   (`tools/release/third_party_notices.py`).
+- **Uyum Durumu shows the collector's last maintenance stop.** Every upgrade, repair and rollback
+  stops the collector while program files are replaced, and UDP syslog sent meanwhile is lost. The
+  installer now records each stop and the moment the collector listens again
+  (`state\collector-maintenance.jsonl`; the collector reports `listening_since`), and card 1 of
+  the compliance page names the last one ("Son bakım kesintisi": operation, versions, times,
+  seconds). A crash or a power cut is not recorded as maintenance. KURULUM/INSTALL section 13
+  recommends TCP for the sources that support it.
+- **The organisation's own KVKK notice text.** An administrator can store the notice text the
+  organisation's counsel approved (`privacy.notice_text_tr`, optionally `privacy.notice_text_en`,
+  on the settings page); the dialog every user must accept then shows it instead of the built-in
+  draft and without its "Taslak" label. A text change needs a new `privacy.notice_version` in the
+  same save, and a version users already accepted cannot be used again, so everyone accepts the
+  new text. Without a stored text nothing changes.
+
+### Fixed
+- **The replica carries the deletion and renewal records, so a vault restored from it verifies.**
+  The Replica task copied only the sealed day folders: after a server loss, a vault restored from
+  the replica lacked the stamped deletion records, the chain anchor its oldest day needs and the
+  renewal records, so its chain could fail to verify ("day ... is missing") and a renewed token
+  showed as uncovered once its time-stamp certificate had expired. The task now also copies
+  `vault\deletions` and `vault\renewals` (append-only, with the same hash checks and alerts as the
+  days; a replica of an earlier version gets them on its next run) and writes the anchor its own
+  oldest day needs. Retention finishes several unfinished deletion records oldest first, so on a
+  restored vault the anchor only moves forward. Nothing is ever deleted on the replica; whether
+  days destroyed on the server may stay on a write-once share is for the organisation's counsel
+  (YEDEKLEME/BACKUP section 5).
 
 ### Security
 - **The web interface uses i18next 26.3.4 and the API opentelemetry-api 1.46.1**: fixes
