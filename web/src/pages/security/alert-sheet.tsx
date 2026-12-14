@@ -620,7 +620,13 @@ export function AlertSheet({
                 : t('security.detail.loading')}
             </SheetDescription>
           </SheetHeader>
-          <SheetBody className="flex flex-col gap-5">
+          {/* Without `alerts.manage` the body can hold nothing focusable (no state actions, no
+              note form): it takes the focus itself, so the keyboard can scroll a long alert
+              (WCAG 2.1.1). The outline is drawn inside, off the window's right edge. */}
+          <SheetBody
+            className="flex flex-col gap-5 focus-visible:-outline-offset-2"
+            tabIndex={manage ? undefined : 0}
+          >
             {detail.isPending ? (
               <div role="status" aria-label={t('common.loading')} className="flex flex-col gap-2">
                 <Skeleton className="h-24" />

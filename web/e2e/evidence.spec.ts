@@ -1,6 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { confirmReauth, useSampleClock } from './fixtures';
+import {
+  confirmReauth,
+  expectNoA11yViolations,
+  usePreferences,
+  useSampleClock,
+  type Theme,
+} from './fixtures';
 import { API_SCHEMAS } from './generated';
 import { bodyProblems, CSRF_TOKEN, mockApi } from './mock-api';
 import { copy, EVIDENCE, LOOKUPS, SAMPLE_TODAY } from './samples';
@@ -451,3 +457,147 @@ test.describe('Kanıt Paketleri', () => {
     await expect(page).toHaveURL(/\/evidence$/);
   });
 });
+
+/*
+ * WCAG 2.1 A/AA scans, light and dark, of the states this file builds that
+ * `w3-a11y.spec.ts` does not reach: the re-authentication before a download, the checked
+ * download and the server's 410, the wizard's errors and the server's refusals, a new package
+ * refreshing itself until it is ready, a package of a 5651 lookup and the auditor's view.
+ */
+for (const theme of ['light', 'dark'] as Theme[]) {
+  test.describe(`Kanıt Paketleri accessibility — ${theme}`, () => {
+    test.beforeEach(async ({ page }) => {
+      // Each test scans several states (a scan takes a few seconds): room for a busy machine.
+      test.setTimeout(90_000);
+      await usePreferences(page, { theme });
+      await useSampleClock(page, SAMPLE_TODAY);
+    });
+
+    test('the list, a ready package, the download and its re-authentication', async ({ page }) => {
+      const api = await mockApi(page, { signedInAs: 'tolga', staleReauth: true });
+      await page.goto('/evidence');
+      await expect(table(page).getByRole('row')).toHaveCount(6);
+      await expectNoA11yViolations(page);
+      await table(page)
+        .getByRole('row', { name: new RegExp(READY.package_name ?? '') })
+        .click();
+      const sheet = page.getByRole('dialog', { name: READY.package_name ?? '' });
+      await expect(sheet.getByText('İndirmeler (2)')).toBeVisible();
+      await expectNoA11yViolations(page);
+
+      const download = page.waitForEvent('download');
+      await sheet.getByRole('button', { name: 'İndir' }).click();
+      const reauth = page.getByRole('dialog', { name: 'Kimliğinizi doğrulayın' });
+      await expect(reauth.getByLabel('Doğrulama kodu')).toBeVisible();
+      await expectNoA11yViolations(page);
+      await confirmReauth(page);
+      await download;
+      await expect(
+        sheet.getByText('İndirilen dosyanın özeti bu tarayıcıda yeniden hesaplandı: eşleşiyor'),
+      ).toBeVisible();
+      await expectNoA11yViolations(page);
+
+      // The package expired meanwhile: the server's 410 text in the drawer.
+      const stored = api.records.packages.get(READY.id);
+      if (stored) Object.assign(stored, { status: 'expired', downloadable: false });
+      await sheet.getByRole('button', { name: 'İndir' }).click();
+      await expect(
+        sheet.getByText('Paketin saklama süresi doldu ve silindi; gerekirse yeniden oluşturun.'),
+      ).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test("the wizard's errors and the server's refusal", async ({ page }) => {
+      const api = await mockApi(page, { signedInAs: 'tolga' });
+      await page.goto('/evidence');
+      const wizard = await openWizard(page);
+      await rangeScope(page, '04.10.2026', SAMPLE_TODAY.split('-').reverse().join('.'));
+      await wizard.getByRole('button', { name: 'İleri' }).click();
+      await expect(
+        wizard.getByText('Yalnızca bitmiş (mühürlenmiş) günler seçilebilir.'),
+      ).toBeVisible();
+      await expectNoA11yViolations(page);
+      await wizard.getByLabel('Son gün').fill('05.10.2026');
+      await wizard.getByLabel('Tüm kaynaklar').uncheck();
+      await wizard.getByLabel('Kaynaklar', { exact: true }).fill('FortiGate');
+      await wizard.getByRole('button', { name: 'İleri' }).click();
+      await expect(wizard.getByText(/Kaynak adları küçük harf/)).toBeVisible();
+      await expectNoA11yViolations(page);
+      await wizard.getByLabel('Kaynaklar', { exact: true }).fill('fortigate');
+      await wizard.getByRole('button', { name: 'İleri' }).click();
+      await wizard.getByRole('radio', { name: /Alıntı/ }).check();
+      await wizard.getByLabel('Alıntılanacak satırlar').fill('2026-10-09 fortigate\n');
+      await wizard.getByRole('button', { name: 'İleri' }).click();
+      await expect(wizard.getByText(/Her satır "gün kaynak satır_no" biçiminde/)).toBeVisible();
+      await expectNoA11yViolations(page);
+      await wizard.getByRole('radio', { name: /Tam günler/ }).check();
+      await wizard.getByRole('button', { name: 'İleri' }).click();
+      await wizard.getByRole('button', { name: 'İleri' }).click();
+
+      const refusal = EVIDENCE.errors.days_not_sealed;
+      if (!refusal) throw new Error('days_not_sealed sample missing');
+      api.records.refuseNextCreate = refusal;
+      await wizard.getByRole('button', { name: 'Paketi oluştur' }).click();
+      await expect(wizard.getByText('Günler: 11.10.2026, 12.10.2026')).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test('a new package refreshes itself until it is ready', async ({ page }) => {
+      await mockApi(page, { signedInAs: 'tolga' });
+      await page.goto('/evidence');
+      const wizard = await openWizard(page);
+      await rangeScope(page, '04.10.2026', '05.10.2026');
+      for (let step = 0; step < 3; step += 1)
+        await wizard.getByRole('button', { name: 'İleri' }).click();
+      await wizard.getByRole('button', { name: 'Paketi oluştur' }).click();
+      const sheet = page.getByRole('dialog', { name: /Paket #6|KP-E2E-0006/ });
+      await expect(sheet.getByText(/Sırada|Hazırlanıyor/).first()).toBeVisible();
+      await expectNoA11yViolations(page);
+      // Ready on the third read of the package: two of the drawer's 3 s polls (EVIDENCE_POLL_MS).
+      await expect(sheet.getByText('Hazır', { exact: true })).toBeVisible({ timeout: 10_000 });
+      await expect(sheet.getByRole('heading', { name: 'KP-E2E-0006' })).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test('a package from a 5651 lookup: the wizard and the new package', async ({ page }) => {
+      await mockApi(page, { signedInAs: 'tolga' });
+      await page.goto('/lookup/1');
+      await page.getByRole('button', { name: 'Kanıt Paketi' }).click();
+      const wizard = page.getByRole('dialog', { name: 'Yeni kanıt paketi' });
+      await expect(wizard.getByText(/Boş bırakılırsa sorgunun makamı/)).toBeVisible();
+      await expectNoA11yViolations(page);
+      for (let step = 0; step < 3; step += 1)
+        await wizard.getByRole('button', { name: 'İleri' }).click();
+      await expect(
+        wizard.getByText(/^Tüm kaynaklar — .*yalnızca sorgunun dayandığı kaynaklarınki değil/),
+      ).toBeVisible();
+      await expectNoA11yViolations(page);
+      await wizard.getByRole('button', { name: 'Paketi oluştur' }).click();
+      const sheet = page.getByRole('dialog', { name: /Paket #6|KP-E2E-0006/ });
+      await expect(sheet.getByRole('link', { name: '5651 sorgusu #1' })).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test("the auditor's view: no new package, a package of their own lookup", async ({ page }) => {
+      const api = await mockApi(page, { signedInAs: 'ayse.yilmaz' });
+      const own = LOOKUPS.auditor_run;
+      api.records.packages.set(7, {
+        ...copy(READY),
+        id: 7,
+        package_name: 'KP-E2E-0007',
+        lookup_id: own.id,
+        scope: { ...copy(READY.scope), lookup_id: own.id },
+      });
+      await page.goto('/evidence');
+      await expect(page.getByText(/paket oluşturma yöneticilere aittir/)).toBeVisible();
+      await expect(table(page).getByRole('row', { name: /KP-E2E-0007/ })).toBeVisible();
+      await expectNoA11yViolations(page);
+      await table(page)
+        .getByRole('row', { name: /KP-E2E-0007/ })
+        .click();
+      const sheet = page.getByRole('dialog', { name: 'KP-E2E-0007' });
+      await expect(sheet.getByRole('link', { name: `5651 sorgusu #${own.id}` })).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+  });
+}

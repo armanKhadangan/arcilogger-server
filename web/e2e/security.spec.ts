@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { usePreferences, useSampleClock } from './fixtures';
+import { expectNoA11yViolations, usePreferences, useSampleClock, type Theme } from './fixtures';
 import { mockApi } from './mock-api';
 import { copy, SAMPLE_TODAY } from './samples';
 
@@ -293,3 +293,110 @@ test.describe('Güvenlik', () => {
     expect(api.calls.filter((call) => call.path.startsWith('/alerts'))).toEqual([]);
   });
 });
+
+/*
+ * WCAG 2.1 A/AA scans, light and dark, of the states this file builds that
+ * `w3-a11y.spec.ts` does not reach: the whole list with its filters, a new alert's drawer with
+ * the state form and its history after the change, a change made meanwhile, the refusal that
+ * links to the active alert, an alert that does not exist, the read-only role and the English
+ * runbook.
+ */
+for (const theme of ['light', 'dark'] as Theme[]) {
+  test.describe(`Güvenlik accessibility — ${theme}`, () => {
+    test.beforeEach(async ({ page }) => {
+      // Each test scans several states (a scan takes a few seconds): room for a busy machine.
+      test.setTimeout(90_000);
+      await usePreferences(page, { theme });
+      await useSampleClock(page, SAMPLE_TODAY);
+    });
+
+    test('the list, a new alert, its state form and its history', async ({ page }) => {
+      await mockApi(page, { signedInAs: 'tolga' });
+      await page.goto('/security');
+      const table = page.getByRole('table', { name: 'Güvenlik uyarıları' });
+      await expect(table.getByRole('row')).toHaveCount(8);
+      await expect(page.getByTestId('security-summary')).toContainText('Açık3');
+      await expectNoA11yViolations(page);
+      // The closed high ones: a pressed severity chip and a chosen state.
+      await page
+        .getByRole('group', { name: 'Önem' })
+        .getByRole('button', { name: 'Yüksek' })
+        .click();
+      await expect(table.getByRole('row')).toHaveCount(6);
+      await page.getByLabel('Durum', { exact: true }).click();
+      await page.getByRole('option', { name: 'Kapandı' }).click();
+      await expect(table.getByRole('row')).toHaveCount(3);
+      await expectNoA11yViolations(page);
+
+      await page.goto('/security?alert=4');
+      const drawer = page.getByRole('dialog', { name: /switch-3 kaynağından/ });
+      await expect(drawer.getByTestId('close-hint')).toBeVisible();
+      await expectNoA11yViolations(page);
+      await drawer.getByRole('button', { name: 'Uyarıyı kapat' }).click();
+      await drawer
+        .getByLabel('Not (isteğe bağlı)')
+        .fill('Anahtarın güç kablosu takıldı; loglar yeniden geliyor.');
+      await expectNoA11yViolations(page);
+      await drawer.getByRole('button', { name: 'Durumu değiştir' }).click();
+      await expect(drawer.getByRole('button', { name: 'Yeniden aç' })).toBeVisible();
+      await expect(
+        drawer.getByRole('region', { name: 'Geçmiş' }).getByText('Yeni → Kapandı'),
+      ).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test('a change made meanwhile and the refusal that links to the active alert', async ({
+      page,
+    }) => {
+      const api = await mockApi(page, { signedInAs: 'tolga' });
+      await page.goto('/security?alert=2');
+      let drawer = page.getByRole('dialog', { name: /11\.10\.2026 günü mühürlenemedi/ });
+      await expect(drawer.getByRole('button', { name: 'İncelemeye al' })).toBeVisible();
+      const alert = api.alerts.alerts.get(2);
+      if (!alert) throw new Error('sample alert 2 missing');
+      alert.state = 'acknowledged';
+      await drawer.getByRole('button', { name: 'İncelemeye al' }).click();
+      await drawer.getByRole('button', { name: 'Durumu değiştir' }).click();
+      await expect(drawer.getByTestId('state-conflict')).toContainText('Güncel durum yüklendi');
+      await expect(drawer.getByRole('button', { name: 'İncelemeyi bırak' })).toBeVisible();
+      await expectNoA11yViolations(page);
+
+      await page.goto('/security?alert=5');
+      drawer = page.getByRole('dialog', { name: /D: diski %84 dolu/ });
+      await drawer.getByRole('button', { name: 'Yeniden aç' }).click();
+      await drawer.getByRole('button', { name: 'Durumu değiştir' }).click();
+      await expect(drawer.getByTestId('state-key-active')).toContainText(
+        'Aynı sorun için etkin bir uyarı var',
+      );
+      await expectNoA11yViolations(page);
+    });
+
+    test('an alert that does not exist', async ({ page }) => {
+      await mockApi(page, { signedInAs: 'tolga' });
+      await page.goto('/security?alert=999');
+      await expect(page.getByRole('dialog').getByText('Uyarı bulunamadı')).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test('the read-only role: a drawer and the list', async ({ page }) => {
+      await mockApi(page, { signedInAs: 'zeynep', grant: { viewer: ['alerts.read'] } });
+      await page.goto('/security?alert=4');
+      const drawer = page.getByRole('dialog', { name: /switch-3 kaynağından/ });
+      await expect(drawer.getByTestId('runbook')).toBeVisible();
+      await expectNoA11yViolations(page);
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
+      await expect(page.getByTestId('read-only')).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+
+    test('the drawer in English', async ({ page }) => {
+      await usePreferences(page, { lang: 'en' });
+      await mockApi(page, { signedInAs: 'tolga' });
+      await page.goto('/security?alert=4');
+      const drawer = page.getByRole('dialog', { name: /No message from switch-3/ });
+      await expect(drawer.getByRole('heading', { name: 'What to do' })).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+  });
+}
