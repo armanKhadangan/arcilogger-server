@@ -364,6 +364,16 @@ def test_first_steps_explain_every_alert_code(name: str) -> None:
     assert sorted(codes - documented) == [], f"add these alert codes to {name} section 9"
 
 
+@pytest.mark.parametrize("name", ["ILK-ADIMLAR.md", "FIRST-STEPS.md"])
+def test_first_steps_list_each_alert_code_once(name: str) -> None:
+    """One row per alert code in section 9: two rows for one code read as two alerts, and an
+    administrator looking one up stops at the first."""
+    section = _section(_doc(name), "## 9.", "## 10.")
+    rows = re.findall(r"^\s*\| `([A-Za-z0-9-]+)` \|", section, re.M)
+    assert rows, name
+    assert sorted({code for code in rows if rows.count(code) > 1}) == []
+
+
 SEAL_CONFIG = """
 data_dir = "{data}"
 
