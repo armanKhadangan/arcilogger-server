@@ -648,6 +648,89 @@ def test_install_guides_name_the_permanent_kamusm_flows(name: str) -> None:
     assert "Restart-Service ArciCollector, ArciIngest, ArciApi, ArciWorker" in text
 
 
+# -- guides with an English part in the same file (kamusm.md, turktrust.md) ---------------------
+
+#: Guides written Turkish first, with the English part after a final ``## English`` heading:
+#: section ``## N.`` of the Turkish part is section ``### N.`` there.
+BILINGUAL_GUIDES: Final = ("kamusm.md", "turktrust.md")
+ENGLISH_HEADING: Final = "\n## English\n"
+#: The English document a Turkish link points to, in the English part.
+ENGLISH_PAIR: Final = {
+    "AYARLAR.md": "SETTINGS.md",
+    "ILK-ADIMLAR.md": "FIRST-STEPS.md",
+    "KURULUM.md": "INSTALL.md",
+    "UYUM-DURUMU.md": "COMPLIANCE-STATUS.md",
+    "ZAMAN-DAMGASI.md": "TIME-STAMPING.md",
+}
+#: The request e-mail of kamusm.md goes to Kamu SM in Turkish: the English part translates it for
+#: the reader, outside a code block, and never as a second letter.
+KAMUSM_MAIL: Final = "Kime: bilgi@kamusm.gov.tr\n"
+KAMUSM_MAIL_TRANSLATION: Final = "Translation for the reader only; send the Turkish draft above."
+
+
+def _languages(name: str) -> tuple[str, str]:
+    """The Turkish and the English part of a bilingual guide."""
+    text = _doc(name)
+    assert text.count(ENGLISH_HEADING) == 1, f"{name}: one {ENGLISH_HEADING.strip()!r} heading"
+    turkish, english = text.split(ENGLISH_HEADING)
+    return turkish, english
+
+
+def _without_code_blocks(text: str) -> str:
+    return re.sub(r"^```[^\n]*\n.*?^```", "", text, flags=re.MULTILINE | re.DOTALL)
+
+
+@pytest.mark.parametrize("name", BILINGUAL_GUIDES)
+def test_bilingual_guides_have_every_turkish_section_in_english(name: str) -> None:
+    turkish, english = _languages(name)
+    numbered = re.findall(r"^## (\d+)\. ", turkish, flags=re.MULTILINE)
+    assert numbered, f"{name}: no numbered section"
+    assert re.findall(r"^### (\d+)\. ", english, flags=re.MULTILINE) == numbered
+    assert re.findall(r"^## ", english, flags=re.MULTILINE) == [], "one level below ## English"
+    assert "](#english)" in _section(turkish, "\n", "\n## "), "the Turkish header links below"
+
+
+def test_kamusm_english_part_keeps_the_commands_paths_and_settings() -> None:
+    """Commands, paths, settings, hosts and code blocks are the same in both languages; the
+    open questions keep their ids; the links go to the English pair of each document."""
+    turkish, english = _languages("kamusm.md")
+    blocks = [block for block in _code_blocks(turkish) if not block.startswith(KAMUSM_MAIL)]
+    assert len(blocks) == len(_code_blocks(turkish)) - 1 == 2
+    assert [block for block in blocks if block not in _code_blocks(english)] == []
+    tokens = {_flat(token) for token in re.findall(r"`([^`]+)`", _without_code_blocks(turkish))}
+    assert sorted(token for token in tokens if token not in _flat(english)) == []
+    urls = re.compile(r"https?://[^\s)>`\"]+|\b[a-z]+\.kamusm\.gov\.tr\b|\bbilgi@kamusm\.gov\.tr\b")
+    assert set(urls.findall(english)) == set(urls.findall(turkish))
+    assert "444 5 576" in english
+    question = re.compile(r"^\| (K\d+) \|", flags=re.MULTILINE)
+    assert question.findall(english) == question.findall(turkish) == [f"K{n}" for n in range(1, 11)]
+    link = re.compile(r"\]\(([^)#\s]+)")
+    expected = sorted({ENGLISH_PAIR.get(target, target) for target in link.findall(turkish)})
+    assert sorted(set(link.findall(english))) == expected
+
+
+@pytest.mark.parametrize("part", ["turkish", "english"])
+def test_kamusm_connection_test_puts_the_roots_first_in_both_languages(part: str) -> None:
+    """Section 4 of each language: the roots before tsa-test (it spends a credit first), the
+    production URL and the legal fingerprints; a pilot's roots stay pinned (K10, verify on
+    site); the mock root is trusted only while provider = "mock"."""
+    turkish, english = _languages("kamusm.md")
+    text = turkish if part == "turkish" else english
+    heading = "## 4." if part == "turkish" else "### 4."
+    end = "## 5." if part == "turkish" else "### 5."
+    section = _flat(_section(text, heading, end))
+    assert section.index("kamusm-roots") < section.index("tsa-test")
+    assert section.index("legal_root_fingerprints") < section.index("tsa-test")
+    assert 'url = "http://zd.kamusm.gov.tr"' in section
+    for needed in ("K10", 'provider = "mock"', "R20-verify", "approve-jar", "-ZamaneJar"):
+        assert needed in section, needed
+    on_site = "sahada doğrulayın" if part == "turkish" else "verify on site"
+    assert on_site in section
+    if part == "english":
+        assert KAMUSM_MAIL_TRANSLATION in section
+        assert not [block for block in _code_blocks(english) if block.startswith(("Kime:", "To:"))]
+
+
 def test_no_document_says_the_server_never_needs_the_internet() -> None:
     for name in ("ASSUMPTIONS.md", "adr/0007-windows-installer.md", "KURULUM.md", "INSTALL.md"):
         flat = _flat(_doc(name))

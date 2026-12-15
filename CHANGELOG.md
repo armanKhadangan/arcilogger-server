@@ -74,6 +74,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   revocation-list download (`CrlFetch`) with the other eleven scheduled tasks, and
   ILK-ADIMLAR/FIRST-STEPS section 9 explains `R20-backup` in one row, the worker's 36-hour and
   48-hour checks included.
+- **The Kamu SM guide has an English part.** `docs/kamusm.md` gives every section in English as
+  well (as the TÜRKTRUST guide does), with the commands and settings unchanged and the Turkish
+  e-mail draft to Kamu SM rendered for the reader only. Its provider list names `turktrust`, the
+  provider the example configuration comes with, and says that the legal-grade rule it states is
+  the one for Kamu SM stamps.
 
 ## [0.5.2] — 2026-12-13
 
