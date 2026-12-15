@@ -48,6 +48,8 @@
       C:\ProgramData\ARCILOGGER           services and tasks read (config, Kamu SM roots, Zamane jar)
       ...\secret.key                      ArciIngest, ArciApi, ArciWorker, LOCAL SERVICE read - not the collector
       ...\caddy                           ArciWeb modify (Caddy's internal CA), nobody else
+      ...\web-tls                         ArciWeb read (the organisation's own web certificate and
+                                          key, [web]), nobody else; files copied in inherit it
       C:\Program Files\ARCILOGGER         everyone of the above read
 
     SYSTEM and Administrators keep full control everywhere. Users get nothing on the data and

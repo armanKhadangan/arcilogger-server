@@ -36,8 +36,8 @@ değiştirilebilir", bölüm 5). Sayfaların kullandığı API uçları bölüm 
 | **İlk kurulum sihirbazı** (`/settings/setup`) | kendisi hiçbir değeri değiştirmez: kurulumdan sonraki adımları sırayla gösterir ve her adımda yukarıdaki sayfalardan birini açar (aşağıda) | — |
 
 Hiçbir sayfa şunları değiştirmez: `data_dir`, `secrets_dir`, `[database]`, `[api]`, `[ingest]`,
-`[worker]`, `[seal]`, veritabanı parolası, kullanım takma ad anahtarı. Bunlar kurulumun ve
-yöneticinin işidir.
+`[worker]`, `[seal]`, `[web]` (web arayüzünün kendi sertifikası, [KURULUM.md](KURULUM.md) bölüm
+8.1), veritabanı parolası, kullanım takma ad anahtarı. Bunlar kurulumun ve yöneticinin işidir.
 
 **ARP süreleri** (Uygulama ayarları, 5651 sorgu ve kira zaman çizelgesi): "Bırakmadan sonra ARP'yi
 yok say" (`arp.ignore_after_release_seconds`, 300 saniye) "ARP kaydı aralığı"ndan

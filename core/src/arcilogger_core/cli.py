@@ -22,6 +22,9 @@ or the web application::
     arcilogger-core status                           summary for monitoring
     arcilogger-core config-check [--json]            what a production configuration still
                                                      lacks (organisation name, time source)
+    arcilogger-core web-tls-check [--host NAME …] [--json]
+                                                     the web interface's own certificate and
+                                                     key ([web]); exit 1: Caddy must not use it
     arcilogger-core crl fetch [--json] | crl status  revocation lists (SİL) of the time-stamp
                                                      certificates: download, verify, store
     arcilogger-core renew [--dry-run] [--json]       re-stamp the time stamps whose TSA
@@ -171,6 +174,7 @@ from arcilogger_core.tsa.base import (
     TsaUnavailableError,
 )
 from arcilogger_core.tsa.verify import confirmed_legal_grade, verify_token
+from arcilogger_core.webtls import check_web_tls
 
 SECRET_NAMES = (
     KAMUSM_CUSTOMER,
@@ -923,6 +927,34 @@ def cmd_config_check(args: argparse.Namespace, app: App) -> int:
     return 1 if failed else 0
 
 
+def cmd_web_tls_check(args: argparse.Namespace, app: App) -> int:
+    """The installer's check of ``[web]``'s certificate and key (:mod:`arcilogger_core.webtls`)
+    for the server names ``--host``: exit code 1 on an error (the installer then refuses to give
+    the pair to Caddy), warnings alone keep 0. Without ``[web]`` Caddy's internal CA is used."""
+    report = check_web_tls(app.config, hosts=tuple(args.host or ()), now=utc_now())
+    if args.json:
+        _print_json(report.as_json())
+        return 0 if report.ok else 1
+    if report.mode == "internal":
+        print(
+            "[web] sertifika vermiyor: Caddy kendi iç CA'sını kullanır (tls internal) [no own "
+            "certificate in [web]: Caddy uses its internal CA (tls internal)]."
+        )
+        return 0
+    leaf = report.certificate
+    if leaf is not None:
+        print(f"Sertifika [certificate]: {leaf.subject}  ({leaf.issuer})")
+        print(f"  Geçerlilik [valid]: {leaf.not_before.isoformat()} - {leaf.not_after.isoformat()}")
+        print(f"  Adlar [names]: {', '.join(leaf.names) or '-'}")
+        print(f"  SHA-256: {leaf.sha256}")
+    for problem in report.problems:
+        label = "HATA [ERROR]" if problem.level == "error" else "UYARI [WARNING]"
+        print(f"{label}  {problem.code}: {problem.message}")
+    if report.ok and not report.problems:
+        print("Sertifika ve anahtar tamam [certificate and key are fine].")
+    return 0 if report.ok else 1
+
+
 def cmd_selftest(args: argparse.Namespace) -> int:
     """The check after setup (0.4.0 P3, :mod:`arcilogger_core.selftest`): exit 0 all ok or
     skipped, 1 a warning, 2 a failure. It changes nothing."""
@@ -1446,6 +1478,13 @@ def _build_parser() -> argparse.ArgumentParser:
         "config-check", help="what a production configuration still lacks (exit 1: incomplete)"
     )
     config_check.add_argument("--json", action="store_true")
+    web_tls = commands.add_parser(
+        "web-tls-check", help="check [web]'s own certificate and key (exit 1: refused)"
+    )
+    web_tls.add_argument(
+        "--host", action="append", help="a name or address users open (repeatable)"
+    )
+    web_tls.add_argument("--json", action="store_true")
     selftest = commands.add_parser(
         "selftest",
         help="check the installation: configuration, secrets, database, roots, time-stamp "
@@ -1535,6 +1574,7 @@ HANDLERS = {
     "secret": cmd_secret,
     "status": cmd_status,
     "config-check": cmd_config_check,
+    "web-tls-check": cmd_web_tls_check,
     "crl": cmd_crl,
     "renew": cmd_renew,
     "evidence": cmd_evidence,

@@ -101,6 +101,28 @@ def test_the_commented_example_sources_are_a_valid_configuration(tmp_path: Path)
     assert "sources" not in [problem.key for problem in setup_problems(config)]
 
 
+def test_the_commented_web_certificate_is_a_valid_configuration(tmp_path: Path) -> None:
+    """The example keeps Caddy's internal CA (no [web] keys) and shows the organisation's own
+    certificate as a commented-out [web] table (docs/KURULUM.md 8.1): with the "#" removed it
+    loads, in C:\\ProgramData\\ARCILOGGER\\web-tls, and only [web] changes."""
+    text = EXAMPLE.read_text(encoding="utf-8")
+    assert load_config(EXAMPLE).web.own_certificate is False
+    assert "web" not in tomllib.loads(text)
+    start = text.index("# --- Web interface certificate")
+    end = text.index("\n[ingest]\n")
+    uncommented = text[:start] + re.sub(r"(?m)^#(?=[^ \n]|$)", "", text[start:end]) + text[end:]
+    path = tmp_path / "arcilogger.toml"
+    path.write_text(uncommented, encoding="utf-8")
+    web = load_config(path).web
+    folder = Path("C:/ProgramData/ARCILOGGER/web-tls")
+    assert web.tls_certificate_file is not None
+    assert web.tls_key_file is not None
+    assert Path(str(web.tls_certificate_file).replace("\\", "/")).parent == folder
+    assert Path(str(web.tls_key_file).replace("\\", "/")).parent == folder
+    others = {key: value for key, value in tomllib.loads(uncommented).items() if key != "web"}
+    assert others == tomllib.loads(text), "only [web] changes"
+
+
 def test_a_source_switched_off_is_an_example_value(tmp_path: Path) -> None:
     """The example explains [[sources]] enabled (ADR-0014, Ayarlar -> Kaynaklar): false switches a
     source off without removing it; the default stays true."""

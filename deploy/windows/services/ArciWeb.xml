@@ -5,7 +5,9 @@
   The Caddyfile reads the ARCILOGGER_* variables below; API_UPSTREAM is [api] host:port of
   arcilogger.toml (default 127.0.0.1:8000), so run the installer again after changing it.
   Caddy keeps its internal CA (private key) under XDG_DATA_HOME, a folder only ArciWeb and
-  administrators can open.
+  administrators can open. TLS_MODE is "files" when [web] of arcilogger.toml names the
+  organisation's own certificate and key (TLS_CERT_FILE, TLS_KEY_FILE in ProgramData\web-tls,
+  checked by arcilogger-core web-tls-check), else "internal" with both paths empty.
   Paths handed to Caddy use forward slashes (Go accepts them on Windows; no escaping questions).
 -->
 <service>
@@ -20,6 +22,9 @@
   <env name="ARCILOGGER_WEB_ROOT" value="{{WEB_ROOT}}"/>
   <env name="ARCILOGGER_LOG_DIR" value="{{LOG_DIR_FORWARD}}"/>
   <env name="ARCILOGGER_API_UPSTREAM" value="{{API_UPSTREAM}}"/>
+  <env name="ARCILOGGER_TLS" value="{{TLS_MODE}}"/>
+  <env name="ARCILOGGER_TLS_CERT_FILE" value="{{TLS_CERT_FILE}}"/>
+  <env name="ARCILOGGER_TLS_KEY_FILE" value="{{TLS_KEY_FILE}}"/>
   <startmode>Automatic</startmode>
   <delayedAutoStart/>
   <onfailure action="restart" delay="10 sec"/>

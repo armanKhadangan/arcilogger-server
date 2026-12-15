@@ -742,7 +742,9 @@ timeout_seconds = 10         # 1-60
 
 ## 8. Root certificate on the admin PC
 
-Caddy issues ARCILOGGER's HTTPS certificates from its own internal CA. Copy
+By default Caddy issues ARCILOGGER's HTTPS certificates from its own internal CA
+(`tls internal`); an organisation whose PCs already trust its own PKI can use its own certificate
+instead (section 8.1), and then needs no root certificate on the PCs. Copy
 `C:\ProgramData\ARCILOGGER\caddy-root.crt` (public certificate only) to the admin PC, compare
 `Get-FileHash .\caddy-root.crt -Algorithm SHA256` with the value the installer printed, then:
 
@@ -757,6 +759,77 @@ Authorities**). Firefox: import under Settings → Certificates → Authorities,
 server (with MikroTik DNS **verify**: `/ip dns static add name=arcilogger.internal
 address=<server address>`). The root
 is valid for about 10 years; Caddy renews the intermediate and leaf certificates itself.
+
+### 8.1 The organisation's own certificate (optional)
+
+Caddy's internal CA is the default; nothing changes unless both keys below are set. With a
+certificate from the organisation's own CA (e.g. Active Directory Certificate Services) no root
+certificate is installed on the users' PCs: the browser uses the organisation's CA they trust.
+
+1. **Get the certificate.** It must allow server authentication (serverAuth) and name, as subject
+   alternative names, what users open: the server's name (e.g. `arcilogger.ornek.example`, the
+   installer's `-ServerName`) and, if the interface is also opened by address, the address (e.g.
+   `172.20.10.37`, `-ServerAddress`). Two **PEM** files are needed: the certificate (the server
+   certificate first, then the intermediates) and its private key **without a password** (Caddy
+   reads it unattended at every start). If the PKI gave a PFX (`.pfx`/`.p12`), split it with
+   OpenSSL on a trusted computer and delete the PFX and the split key there afterwards:
+
+   ```text
+   openssl pkcs12 -in arcilogger.pfx -clcerts -nokeys -out server.pem
+   openssl pkcs12 -in arcilogger.pfx -cacerts -nokeys -out intermediates.pem
+   openssl pkcs12 -in arcilogger.pfx -nocerts -nodes -out arcilogger.key.pem
+   ```
+
+   Join `server.pem` and `intermediates.pem`, in this order, into one file (`arcilogger.crt.pem`).
+2. **Place the files.** The installer creates `C:\ProgramData\ARCILOGGER\web-tls`; only
+   Administrators and SYSTEM (full control) and the ArciWeb service (read) can open it. **Copy** the
+   files into it (a moved file may keep its old permissions; a copied one takes the folder's).
+   `scripts\Set-ArciVaultAcl.ps1` applies the permissions again.
+3. **Name them in `arcilogger.toml`** (the example configuration has these lines commented out):
+
+   ```toml
+   [web]
+   tls_certificate_file = 'C:\ProgramData\ARCILOGGER\web-tls\arcilogger.crt.pem'
+   tls_key_file = 'C:\ProgramData\ARCILOGGER\web-tls\arcilogger.key.pem'
+   ```
+
+   `[web] tls_certificate_file` and `[web] tls_key_file` are set together, as absolute paths, to
+   files in the `web-tls` folder. The Settings pages never change them.
+4. **Run the installer again** (the same version; it then writes the service definitions again
+   too). The preflight checks the paths and that the files exist; then the installer checks the
+   contents with the new program's `arcilogger-core web-tls-check`: PEM, the key belongs to this
+   certificate and has no password, the certificate is valid now, allows serverAuth, and names at
+   least one of the server's address and name. An error keeps the pair away from Caddy and stops the
+   installer. Warnings (less than 30 days left, one of the names missing) are printed. The
+   installer's HTTPS check confirms by SHA-256 fingerprint that Caddy presents exactly this
+   certificate. To try it by hand (PowerShell as Administrator):
+
+   ```powershell
+   & "C:\Program Files\ARCILOGGER\venv\Scripts\arcilogger-core.exe" --config "C:\ProgramData\ARCILOGGER\arcilogger.toml" web-tls-check --host 172.20.10.37 --host arcilogger.ornek.example
+   ```
+
+   Exit codes: `0` usable (warnings possible), `1` refused, `2` configuration unreadable. `--json`
+   gives the same result as JSON.
+5. Open the name in the certificate (`https://arcilogger.ornek.example`). A name or address the
+   certificate lacks (`https://172.20.10.37` when it has no IP address) is answered from Caddy's
+   internal CA, and the browser warns there. Caddy never turns to a public CA (ACME).
+
+**Renewal.** Caddy does not renew this certificate. Before it expires, get the new one from the
+PKI, copy the new certificate and key **over the same two files**, check them with
+`web-tls-check` if you like, and restart the web service (PowerShell as Administrator):
+
+```powershell
+Restart-Service ArciWeb
+```
+
+The web interface is unreachable for a few seconds; log collection and the evidence jobs are not
+affected. If the file names change, update the `[web]` keys and run the installer again. ARCILOGGER
+does not raise an alert for this certificate's expiry yet: the installer and `web-tls-check` warn
+when less than 30 days are left; put the renewal date in the organisation's calendar.
+
+**Back to the internal CA:** remove the `[web]` table and run the installer again; section 8's root
+certificate then applies. Remove `[web]` also before rolling back to an earlier version that does
+not know these keys.
 
 ## 9. First login
 

@@ -16,6 +16,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   stops when the Python packages differ from `uv.lock` or a package declares no licence and ships
   no licence text; a package without a licence text is listed and reported
   (`tools/release/third_party_notices.py`).
+- **The organisation's own HTTPS certificate for the web interface.** `[web] tls_certificate_file`
+  and `tls_key_file` (PEM, in `C:\ProgramData\ARCILOGGER\web-tls`, whose rights the installer
+  sets) replace Caddy's internal CA, whose root every user PC had to install; without them nothing
+  changes. `arcilogger-core web-tls-check` checks the pair (key of the certificate, valid now,
+  server authentication, the server's names) and the installer stops on an error before Caddy gets
+  it; renewal is replacing the two files and restarting ArciWeb (KURULUM/INSTALL section 8.1).
 - **Uyum Durumu shows the collector's last maintenance stop.** Every upgrade, repair and rollback
   stops the collector while program files are replaced, and UDP syslog sent meanwhile is lost. The
   installer now records each stop and the moment the collector listens again
@@ -31,6 +37,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   new text. Without a stored text nothing changes.
 
 ### Fixed
+- **Running the installer again for the same version now rewrites the service definitions**, so a
+  changed `arcilogger.toml` reaches `ArciWeb.xml` (`[api]` and `[web]`); a repair used to keep the
+  old ones.
 - **The replica carries the deletion and renewal records, so a vault restored from it verifies.**
   The Replica task copied only the sealed day folders: after a server loss, a vault restored from
   the replica lacked the stamped deletion records, the chain anchor its oldest day needs and the

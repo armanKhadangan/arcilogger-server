@@ -208,7 +208,7 @@ class LockedPath:
 
 def _lock_reason(path: str) -> LockReason:
     top = path.split(".")[0]
-    if top in ("data_dir", "secrets_dir", "database", "usage") or path in (
+    if top in ("data_dir", "secrets_dir", "database", "usage", "web") or path in (
         "backup.dir",
         "backup.pg_dump",
         "backup.pg_restore",

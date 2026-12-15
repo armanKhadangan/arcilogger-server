@@ -828,9 +828,12 @@ timeout_seconds = 10         # 1-60
 
 ## 8. Kök sertifikayı yönetici PC'sine kurma
 
-Caddy, ARCILOGGER'ın HTTPS sertifikalarını kendi iç sertifika otoritesiyle (CA) üretir. Tarayıcının
-güvenmesi için bu CA'nın **kök sertifikası** yönetici PC'sine bir kez kurulur (geçerlilik süresi
-yaklaşık 10 yıl; ara ve uç sertifikaları Caddy kendisi yeniler).
+Caddy, ARCILOGGER'ın HTTPS sertifikalarını varsayılan olarak kendi iç sertifika otoritesiyle (CA)
+üretir (`tls internal`). Tarayıcının güvenmesi için bu CA'nın **kök sertifikası** yönetici PC'sine
+bir kez kurulur (geçerlilik süresi yaklaşık 10 yıl; ara ve uç sertifikaları Caddy kendisi yeniler).
+Kuruluşunuzun kendi sertifika altyapısı (PKI) varsa ve kullanıcı PC'leri ona zaten güveniyorsa,
+bunun yerine kuruluşun kendi sertifikasını kullanabilirsiniz (bölüm 8.1); o zaman bu bölümdeki
+kök sertifika kurulumu gerekmez.
 
 1. Sunucudaki `C:\ProgramData\ARCILOGGER\caddy-root.crt` dosyasını yönetici PC'sine kopyalayın
    (yalnızca açık sertifika; özel anahtar sunucudan çıkmaz).
@@ -854,6 +857,79 @@ yaklaşık 10 yıl; ara ve uç sertifikaları Caddy kendisi yeniler).
    `C:\Windows\System32\drivers\etc\hosts` dosyasına `<sunucu adresi> arcilogger.internal` satırını
    ekleyin ya da ağın DNS sunucusunda statik bir kayıt oluşturun (MikroTik DNS kullanılıyorsa
    **doğrulayın**: `/ip dns static add name=arcilogger.internal address=<sunucu adresi>`).
+
+### 8.1 Kuruluşun kendi sertifikası (isteğe bağlı)
+
+Caddy'nin iç CA'sı varsayılandır; aşağıdaki iki anahtar verilmedikçe hiçbir şey değişmez. Kuruluşun
+kendi sertifika otoritesinin (ör. Active Directory Sertifika Hizmetleri) verdiği bir sertifikayla
+kullanıcı PC'lerine kök sertifika kurmak gerekmez: tarayıcı, PC'nin zaten güvendiği kuruluş CA'sını
+kullanır.
+
+1. **Sertifikayı alın.** Sertifika sunucu kimlik doğrulamasına (serverAuth) izin vermeli ve konu
+   diğer adlarında (SAN) kullanıcıların açacağı adları içermelidir: sunucunun adı (ör.
+   `arcilogger.ornek.example`, kurulumun `-ServerName` değeri) ve arayüz IP adresiyle de açılacaksa
+   adres (ör. `172.20.10.37`, `-ServerAddress`). İki **PEM** dosyası gerekir: sertifika (önce sunucu
+   sertifikası, ardından ara sertifikalar) ve **parolasız** özel anahtar (Caddy anahtarı her
+   başlangıçta gözetimsiz okur). PKI bir PFX (`.pfx`/`.p12`) verdiyse dosyaları güvenilir bir
+   bilgisayarda OpenSSL ile ayırın ve PFX'i, ayrılmış anahtarı o bilgisayardan silin:
+
+   ```text
+   openssl pkcs12 -in arcilogger.pfx -clcerts -nokeys -out sunucu.pem
+   openssl pkcs12 -in arcilogger.pfx -cacerts -nokeys -out ara.pem
+   openssl pkcs12 -in arcilogger.pfx -nocerts -nodes -out arcilogger.key.pem
+   ```
+
+   `sunucu.pem` ile `ara.pem`'i bu sırayla tek dosyada birleştirin (`arcilogger.crt.pem`).
+2. **Dosyaları yerleştirin.** Kurulum `C:\ProgramData\ARCILOGGER\web-tls` klasörünü oluşturur;
+   bu klasörü yalnızca Administrators ve SYSTEM (tam denetim) ile ArciWeb hizmeti (okuma) açabilir.
+   Dosyaları bu klasöre **kopyalayın** (taşınan bir dosya eski izinlerini koruyabilir; kopyalanan
+   dosya klasörünkileri alır). İzinleri yeniden uygulamak için: `scripts\Set-ArciVaultAcl.ps1`.
+3. **`arcilogger.toml` dosyasına yazın** (örnek yapılandırmada yorum satırı olarak durur):
+
+   ```toml
+   [web]
+   tls_certificate_file = 'C:\ProgramData\ARCILOGGER\web-tls\arcilogger.crt.pem'
+   tls_key_file = 'C:\ProgramData\ARCILOGGER\web-tls\arcilogger.key.pem'
+   ```
+
+   `[web] tls_certificate_file` ve `[web] tls_key_file` birlikte verilir, tam yol olmalıdır ve
+   dosyalar `web-tls` klasöründe bulunmalıdır. Ayarlar sayfaları bu anahtarları değiştirmez.
+4. **Kurulumu yeniden çalıştırın** (aynı sürümle; kurulum bu durumda hizmet tanımlarını da yeniden
+   yazar). Ön denetim yolları ve dosyaların varlığını denetler; ardından kurulum, yeni programın
+   `arcilogger-core web-tls-check` komutuyla içeriği denetler: PEM biçimi, anahtarın bu sertifikanın
+   anahtarı olması, şifresiz anahtar, sertifikanın şu an geçerli olması, serverAuth ve sunucunun
+   adres ve adından en az birinin sertifikada bulunması. Hata varsa sertifika Caddy'ye verilmez ve
+   kurulum durur. Uyarılar (süresinin dolmasına 30 günden az kalması, adlardan birinin sertifikada
+   olmaması) yazılır. Kurulumun HTTPS denetimi Caddy'nin tam olarak bu sertifikayı sunduğunu SHA-256
+   parmak iziyle doğrular. Elle denemek için (yönetici PowerShell):
+
+   ```powershell
+   & "C:\Program Files\ARCILOGGER\venv\Scripts\arcilogger-core.exe" --config "C:\ProgramData\ARCILOGGER\arcilogger.toml" web-tls-check --host 172.20.10.37 --host arcilogger.ornek.example
+   ```
+
+   Çıkış kodları: `0` kullanılabilir (uyarılar olabilir), `1` reddedildi, `2` yapılandırma
+   okunamadı. `--json` aynı sonucu JSON olarak verir.
+5. Tarayıcıda sertifikadaki adı açın (`https://arcilogger.ornek.example`). Sertifikada olmayan bir
+   ad ya da adres (sertifikada IP adresi yoksa `https://172.20.10.37` gibi) Caddy'nin iç CA'sından
+   yanıtlanır; tarayıcı orada uyarır. Caddy hiçbir durumda genel bir sertifika otoritesine (ACME)
+   başvurmaz.
+
+**Yenileme.** Caddy bu sertifikayı kendisi yenilemez. Süresi dolmadan kurum PKI'sinden yenisini
+alın, yeni sertifikayı ve anahtarı **aynı iki dosyanın üzerine** kopyalayın, isterseniz
+`web-tls-check` ile denetleyin ve web hizmetini yeniden başlatın (yönetici PowerShell):
+
+```powershell
+Restart-Service ArciWeb
+```
+
+Kısa bir süre (birkaç saniye) web arayüzüne ulaşılamaz; log toplama ve kanıt görevleri etkilenmez.
+Dosya adları değiştiyse `[web]` anahtarlarını güncelleyip kurulumu yeniden çalıştırın. ARCILOGGER
+bu sertifikanın süresi için henüz bir uyarı (UYARILAR) üretmez: kurulum ve `web-tls-check`
+30 günden az kalınca uyarır; yenileme tarihini kuruluşun takvimine yazın.
+
+**İç CA'ya dönmek:** `[web]` tablosunu silip kurulumu yeniden çalıştırın; sonra bölüm 8'deki kök
+sertifika kurulumu geçerlidir. `[web]` anahtarlarını tanımayan önceki bir sürüme geri dönmeden önce
+de `[web]` tablosunu kaldırın.
 
 ## 9. İlk giriş
 

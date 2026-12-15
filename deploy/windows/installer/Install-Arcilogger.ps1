@@ -1827,11 +1827,65 @@ function Register-ArciTasksKeepingChoices([string]$Root) {
 
 # --- program files -----------------------------------------------------------------------------------
 
+function Get-WebTlsSettings {
+    <#
+    [web] of arcilogger.toml (Get-ArciWebTls): the certificate Caddy serves. Caddy's internal CA
+    while there is no configuration or no Python yet (a first installation: the example
+    configuration names no certificate).
+    #>
+    $config = $null
+    if ((Test-Path -LiteralPath $ConfigPath) -and (Test-Path -LiteralPath $VenvPython)) {
+        $config = Read-ArciTomlFile -Python $VenvPython -ConfigPath $ConfigPath
+    }
+    Get-ArciWebTls -Config $config -ProgramDataDir $ProgramDataDir
+}
+
+function Invoke-WebTlsCheck {
+    <#
+    [web] before ArciWeb.xml gets it: the paths (Get-ArciWebTls), then the contents with this
+    program's arcilogger-core web-tls-check (PEM, the key of the certificate, validity, server
+    authentication, the server's address and name among the certificate's names). An error
+    stops the run, so Caddy never starts with a pair it cannot serve; a warning is reported.
+    #>
+    $tls = Get-WebTlsSettings
+    if ($tls.Problem) { throw $tls.Problem }
+    if ($tls.Mode -ne 'files') {
+        Write-ArciInfo 'Web sertifikası: Caddy''nin iç CA''sı (tls internal) [web certificate: Caddy''s internal CA]'
+        return
+    }
+    $arguments = @('--config', $ConfigPath, 'web-tls-check', '--json')
+    foreach ($name in @($ServerAddress, $ServerName)) {
+        if ($name) { $arguments += @('--host', $name) }
+    }
+    $answer = Invoke-ArciProcess -FilePath $CoreExe -ArgumentList $arguments -AllowFailure
+    $report = $null
+    if ($answer.ExitCode -eq 0 -or $answer.ExitCode -eq 1) {
+        try { $report = $answer.StdOut | ConvertFrom-Json } catch { $report = $null }
+    }
+    if ($null -eq $report) {
+        throw ("arcilogger-core web-tls-check çalışmadı [did not run] (çıkış kodu [exit code] {0}): {1}" -f $answer.ExitCode, $answer.StdErr.Trim())
+    }
+    $errors = New-Object System.Collections.Generic.List[string]
+    foreach ($problem in @($report.problems)) {
+        if ($problem.level -eq 'error') { $errors.Add([string]$problem.message) }
+        else {
+            Write-ArciWarn ([string]$problem.message)
+            $script:Warnings.Add('web certificate: ' + [string]$problem.message)
+        }
+    }
+    if ($errors.Count -gt 0 -or -not $report.ok) {
+        throw ("[web] sertifikası Caddy'ye verilmedi [the certificate was not given to Caddy]: {0}" -f ($errors.ToArray() -join ' | '))
+    }
+    Write-ArciInfo ("Web sertifikası [web certificate]: {0}; {1} tarihine kadar geçerli [valid until]; SHA-256 {2}" -f $report.certificate.subject, $report.certificate.not_after, $report.certificate.sha256)
+}
+
 function Get-TemplateValues {
     $sites = New-Object System.Collections.Generic.List[string]
     foreach ($site in @($ServerAddress, $ServerName, 'localhost')) {
         if ($site -and -not $sites.Contains('https://' + $site)) { $sites.Add('https://' + $site) }
     }
+    # The certificate Caddy serves: its internal CA, or the organisation's own ([web]).
+    $tls = Get-WebTlsSettings
     @{
         INSTALL_DIR     = $InstallDir
         CONFIG          = $ConfigPath
@@ -1842,12 +1896,32 @@ function Get-TemplateValues {
         WEB_ROOT        = (Join-Path $InstallDir 'web').Replace('\', '/')
         # Caddy forwards /api to where ArciApi listens ([api] host/port of arcilogger.toml).
         API_UPSTREAM    = (Get-ApiEndpoint).Address
+        TLS_MODE        = $tls.Mode
+        TLS_CERT_FILE   = $tls.CertificateFile
+        TLS_KEY_FILE    = $tls.KeyFile
     }
+}
+
+function Install-ServiceDefinitions {
+    <#
+    WinSW and the service definitions filled in from this bundle's templates. ArciWeb.xml carries
+    [api] host/port and [web] of arcilogger.toml, so a repair (the same version again) writes the
+    definitions too: running the installer again is how a change of either reaches Caddy.
+    #>
+    $winsw = Get-BundleComponent 'winsw'
+    $values = Get-TemplateValues
+    Invoke-Step 'winsw.install' ("Hizmet tanımları [service definitions] (WinSW {0})" -f $winsw.version) {
+        [void](New-Item -ItemType Directory -Path $ServicesDir -Force)
+        foreach ($name in $ServiceNames) {
+            Copy-Item -LiteralPath (Get-BundleFile $winsw.path) -Destination (Join-Path $ServicesDir ($name + '.exe')) -Force
+            $template = [System.IO.File]::ReadAllText((Get-BundleFile ('services/' + $name + '.xml')), [System.Text.Encoding]::UTF8)
+            Write-ArciUtf8File -Path (Join-Path $ServicesDir ($name + '.xml')) -Text (Expand-ArciTemplate -Text $template -Values $values -Xml)
+        }
+    } ([pscustomobject]$values)
 }
 
 function Install-ProgramFiles {
     $python = Get-BundleComponent 'python'
-    $winsw = Get-BundleComponent 'winsw'
     $caddy = Get-BundleComponent 'caddy'
     $requirements = Get-BundleFile 'wheels/requirements.txt'
     $depsDir = Get-BundleFile 'wheels/deps'
@@ -1896,15 +1970,8 @@ function Install-ProgramFiles {
         # "adapt" only parses; "validate" would already create a CA and log files as the admin user.
         [void](Invoke-ArciProcess -FilePath (Join-Path $caddyDir 'caddy.exe') -ArgumentList @('adapt', '--config', (Join-Path $caddyDir 'Caddyfile'), '--adapter', 'caddyfile'))
     } $caddy.path
-    $values = Get-TemplateValues
-    Invoke-Step 'winsw.install' ("Hizmet tanımları [service definitions] (WinSW {0})" -f $winsw.version) {
-        [void](New-Item -ItemType Directory -Path $ServicesDir -Force)
-        foreach ($name in $ServiceNames) {
-            Copy-Item -LiteralPath (Get-BundleFile $winsw.path) -Destination (Join-Path $ServicesDir ($name + '.exe')) -Force
-            $template = [System.IO.File]::ReadAllText((Get-BundleFile ('services/' + $name + '.xml')), [System.Text.Encoding]::UTF8)
-            Write-ArciUtf8File -Path (Join-Path $ServicesDir ($name + '.xml')) -Text (Expand-ArciTemplate -Text $template -Values $values -Xml)
-        }
-    } ([pscustomobject]$values)
+    Invoke-Step 'web.tls' 'Web sertifikası [web certificate] ([web], arcilogger-core web-tls-check)' { Invoke-WebTlsCheck }
+    Install-ServiceDefinitions
     Invoke-Step 'support.copy' 'Betikler, görevler, belgeler, lisanslar [scripts, tasks, docs, licences]' {
         foreach ($folder in @('installer', 'scripts', 'tasks', 'desktop', 'config', 'docs', 'licenses')) {
             $source = Get-BundleFile $folder
@@ -1950,6 +2017,8 @@ function Get-DataDirectories {
         $ProgramDataDir, (Join-Path $ProgramDataDir 'kamusm-roots'), (Join-Path $ProgramDataDir 'smtp-ca'),
         $ZamaneDir, (Join-Path $ZamaneDir 'web'), (Join-Path $ZamaneDir 'approved'),
         (Join-Path $ProgramDataDir 'caddy'), (Join-Path $ProgramDataDir 'caddy\data'), (Join-Path $ProgramDataDir 'caddy\config'),
+        # The organisation's own web certificate and key, if it gives one ([web], docs\KURULUM.md 8.1).
+        (Join-Path $ProgramDataDir 'web-tls'),
         $StateDir,
         $AdminDir, $AdminKeysDir, (Join-Path $AdminDir 'inbox'), (Join-Path $AdminDir 'inbox\uploads'),
         (Join-Path $AdminDir 'work'), (Join-Path $AdminDir 'pending'), (Join-Path $AdminDir 'state'),
@@ -2667,19 +2736,38 @@ function Invoke-HealthCheck {
         Write-ArciWarn 'ArciApi hizmeti kurulu değil; API denetlenmedi [API service not installed, not checked].'
     }
     $deadline = [DateTime]::UtcNow.AddSeconds($HealthWaitSeconds)
-    while (-not (Test-Path -LiteralPath $CaddyRootSource) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Seconds 2 }
+    # The organisation's own certificate ([web]): Caddy must present exactly its leaf. Caddy's
+    # root is then copied only if it exists (it still answers an address the certificate lacks).
+    $pin = $null
+    try {
+        $tls = Get-WebTlsSettings
+        if ($tls.Mode -eq 'files' -and -not $tls.Problem) { $pin = Get-ArciPemCertificateSha256 -Path $tls.CertificateFile }
+    }
+    catch {
+        $healthy = $false
+        $script:Warnings.Add('HTTPS health: [web] ' + $_.Exception.Message)
+        Write-ArciWarn ("[web] sertifikası okunamadı [web certificate unreadable]: {0}" -f $_.Exception.Message)
+    }
+    if (-not $pin) {
+        while (-not (Test-Path -LiteralPath $CaddyRootSource) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Seconds 2 }
+    }
+    $httpsCheck = $null
+    if ($pin) { $httpsCheck = @{ CertificateSha256 = $pin } }
     if (Test-Path -LiteralPath $CaddyRootSource) {
         Copy-Item -LiteralPath $CaddyRootSource -Destination $CaddyRootCopy -Force
         $certificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList $CaddyRootCopy
         $script:RootSha256 = Get-ArciFileSha256 -Path $CaddyRootCopy
         $script:RootThumbprint = $certificate.Thumbprint
+        if (-not $pin) { $httpsCheck = @{ RootCertificatePath = $CaddyRootCopy } }
+    }
+    if ($null -ne $httpsCheck) {
         # With the API down Caddy answers 502: that still proves TLS and the web server, so wait
         # only until Caddy answers at all and report the API separately.
         $httpsError = 'no answer'
         $httpsOk = $false
         while ($true) {
             try {
-                $https = Test-ArciHttpsHealth -HostName 'localhost' -RootCertificatePath $CaddyRootCopy
+                $https = Test-ArciHttpsHealth -HostName 'localhost' @httpsCheck
                 if ($https.Status -eq 200 -and $https.Body -match '"status"\s*:\s*"ok"') {
                     Write-ArciInfo 'https://localhost/api/v1/health: ok'
                     $httpsOk = $true
@@ -2752,10 +2840,18 @@ function Show-NextSteps {
     Write-Host ('ARCILOGGER {0} hazır [ready].' -f $script:Manifest.version) -ForegroundColor Green
     Write-Host ('  Web arayüzü [web interface]: {0}   (https://{1})' -f $url, $ServerName)
     Write-Host '  Sonraki adımlar [next steps]:'
-    Write-Host ('   1. Kök sertifikayı yönetici PC''sine kurun [install the root certificate on the admin PC]: {0}' -f $CaddyRootCopy)
-    if (Get-Variable -Name RootSha256 -Scope Script -ErrorAction SilentlyContinue) {
-        Write-Host ('      SHA-256 {0}' -f $script:RootSha256)
-        Write-Host ('      Parmak izi [thumbprint] {0}' -f $script:RootThumbprint)
+    $ownCertificate = $false
+    try { $ownCertificate = (Get-WebTlsSettings).Mode -eq 'files' } catch { $ownCertificate = $false }
+    if ($ownCertificate) {
+        # docs\KURULUM.md 8.1: the users' PCs trust the organisation's CA already.
+        Write-Host '   1. Web sertifikası kuruluşunuzun kendi sertifikası ([web]): kök sertifika kurulmaz; adresi sertifikadaki adla açın, yenilemede dosyaları değiştirip ArciWeb''i yeniden başlatın [the web certificate is your own: no root certificate to install; open the name in the certificate; to renew, replace the files and restart ArciWeb] (docs\KURULUM.md 8.1)'
+    }
+    else {
+        Write-Host ('   1. Kök sertifikayı yönetici PC''sine kurun [install the root certificate on the admin PC]: {0}' -f $CaddyRootCopy)
+        if (Get-Variable -Name RootSha256 -Scope Script -ErrorAction SilentlyContinue) {
+            Write-Host ('      SHA-256 {0}' -f $script:RootSha256)
+            Write-Host ('      Parmak izi [thumbprint] {0}' -f $script:RootThumbprint)
+        }
     }
     $atConsole = $script:FreshInstall -and (Test-ArciInteractiveConsole)
     Write-Host '   2. İlk yönetici kullanıcıyı oluşturun [create the first admin user] (docs\KURULUM.md, "İlk giriş"):'
@@ -3273,6 +3369,34 @@ function Add-PostgresChecks {
     }
 }
 
+function Invoke-WebTlsPreflight {
+    <#
+    [web] of arcilogger.toml before any change (Get-ArciWebTls): both keys or neither, absolute
+    paths in ProgramData\web-tls, the files there. Their contents are checked by the new
+    program's arcilogger-core web-tls-check (Invoke-WebTlsCheck) before ArciWeb.xml gets them.
+    #>
+    try { $tls = Get-WebTlsSettings }
+    catch {
+        Add-Check 'web-tls' 'fail' ("[web] okunamadı [unreadable]: {0}" -f $_.Exception.Message)
+        return
+    }
+    if ($tls.Problem) {
+        Add-Check 'web-tls' 'fail' $tls.Problem
+        return
+    }
+    if ($tls.Mode -ne 'files') {
+        Add-Check 'web-tls' 'ok' 'Web sertifikası: Caddy''nin iç CA''sı (tls internal) [web certificate: Caddy''s internal CA]'
+        return
+    }
+    foreach ($path in @($tls.CertificateFile, $tls.KeyFile)) {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+            Add-Check 'web-tls' 'fail' ("[web] dosyası yok [file missing]: {0}" -f $path)
+            return
+        }
+    }
+    Add-Check 'web-tls' 'ok' ("Web sertifikası kuruluşun kendi sertifikası [the organisation's own web certificate]: {0}; içeriği yeni programla denetlenir [contents checked by the new program]" -f $tls.CertificateFile)
+}
+
 function Invoke-Preflight {
     Write-ArciStep 'Ön denetim [preflight]'
     $onWindows = Test-ArciWindows
@@ -3388,6 +3512,7 @@ function Invoke-Preflight {
     if (-not $SkipFirewall -and ($Mode -eq 'install' -or $Mode -eq 'upgrade')) { Invoke-FirewallPreflight }
     if ($Mode -eq 'install' -or $Mode -eq 'upgrade') {
         Invoke-SourcesPreflight
+        Invoke-WebTlsPreflight
         Invoke-AdminPolicyPreflight
         Invoke-ExecutablePreflight
         Invoke-LicensePreflight
@@ -4116,8 +4241,12 @@ function Invoke-Install {
     # Repair: the same program, everything else applied again; on failure the services come back.
     Start-CollectorStopRecord -Operation 'repair' -FromVersion $installed.version -ToVersion $script:Manifest.version
     try {
+        # Before anything stops: a [web] certificate Caddy cannot serve leaves everything as it is.
+        Invoke-Step 'web.tls' 'Web sertifikası [web certificate] ([web], arcilogger-core web-tls-check)' { Invoke-WebTlsCheck }
         Invoke-Step 'services.stop' 'Hizmetler durduruluyor [stopping services]' { Stop-ArciServices }
         Invoke-Step 'services.remove' 'Hizmet kayıtları yenileniyor [re-creating service registrations]' { Remove-ArciServices }
+        # [api] and [web] reach ArciWeb.xml only through the service definitions.
+        Install-ServiceDefinitions
         Invoke-CommonTail
     }
     catch {
