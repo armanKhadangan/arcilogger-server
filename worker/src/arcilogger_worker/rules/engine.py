@@ -9,9 +9,11 @@ Every minute, for every registered rule that is switched on and configured, up t
 2. A backlog older than ``rules.max_catch_up_hours`` is skipped and recorded
    (``rule_state.skipped_until``).
 3. ``(W, H]`` is evaluated in slices of at most ``rules.max_slice_seconds`` (and at most the
-   rule's window, deviation W6-A-5), each in its own
-   transaction with ``statement_timeout = rules.statement_timeout_seconds``: the rule's hits open
-   or update alerts with their evidence, the watermark moves to the slice end, commit.
+   rule's window, deviation W6-A-5), with ``statement_timeout = rules.statement_timeout_seconds``:
+   the rule's hits open or update alerts with their evidence, the watermark moves to the slice
+   end. A catch-up evaluates up to :data:`BATCH_SLICES` slices in one transaction, each in a
+   savepoint of its own, and commits (deviation W6-A-8, #365): it leaves what one transaction
+   per slice left, at a savepoint and its release per slice instead of seven round trips.
 4. A failing slice (an exception, a timeout) is rolled back and evaluated again next run; the
    failure is recorded (``last_error``: the error's class, never its text, which may quote
    parameter values) and the job goes on with the next rule. ``rules.failures_alert`` failures
@@ -34,10 +36,12 @@ counts, never a parameter or an evidence value.
 from __future__ import annotations
 
 import logging
+from collections import deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from time import monotonic
 from typing import Any, Final, Literal
 from zoneinfo import ZoneInfo
 
@@ -265,6 +269,20 @@ def apply_hit(
 
 # -- one rule --------------------------------------------------------------------------------------
 
+#: A rule that is behind evaluates up to this many slices in one transaction, each in a
+#: savepoint of its own (#365): a slice then costs the engine its savepoint and the release,
+#: where a transaction of its own cost seven round trips (the pool's connection check, BEGIN,
+#: the statement timeout, the state, the failing-rule alert, the watermark, COMMIT). A savepoint
+#: takes a subtransaction id only when its slice writes (``open_alert`` adds one for a new
+#: alert); PostgreSQL keeps 64 per transaction in shared memory, and past them other sessions'
+#: visibility checks get slower, never wrong. A catch-up of quiet slices stays well inside.
+BATCH_SLICES: Final = 50
+#: A transaction of slices that has run this long commits before its next slice, so that a long
+#: catch-up holds the rule's ``rule_state`` row and the alerts it touched only briefly.
+BATCH_SECONDS: Final = 5.0
+
+Bounds = tuple[datetime, datetime]
+
 
 def _state(session: Session, rule_id: str) -> RuleState:
     state = session.get(RuleState, rule_id, with_for_update=True)
@@ -273,6 +291,13 @@ def _state(session: Session, rule_id: str) -> RuleState:
         session.add(state)
         session.flush()
     return state
+
+
+def _relock(session: Session, rule_id: str) -> RuleState:
+    """The state again in the next transaction of ``session``, read afresh (the sessions keep
+    their objects over a commit, and another run may have moved the watermark meanwhile)."""
+    session.expire_all()
+    return _state(session, rule_id)
 
 
 def _statement_timeout(session: Session, seconds: int) -> None:
@@ -325,6 +350,59 @@ def slices(start: datetime, end: datetime, size: timedelta) -> list[tuple[dateti
     return bounds
 
 
+def _evaluate(
+    session: Session,
+    rule: RuleDef,
+    settings: RuleSettings,
+    engine: EngineSettings,
+    bounds: Bounds,
+    now: datetime,
+) -> list[str]:
+    """The hits of the slice ``bounds`` recorded; the outcome of each (:func:`apply_hit`)."""
+    hits = list(rule.evaluate(session, context(settings, engine, *bounds)))
+    return [
+        apply_hit(session, rule, settings, hit, evidence_max=engine.evidence_max, now=now)
+        for hit in hits
+    ]
+
+
+def _resolve_failing(session: Session, rule: RuleDef, now: datetime) -> int:
+    """Resolve the rule's ``R20-rules`` alert, if one is active (it runs again); 1 if so."""
+    failing = active_alert(session, failing_key(rule.id))
+    if failing is None:
+        return 0
+    resolve(failing, reason=RULE_RUNS_AGAIN, now=now)
+    return 1
+
+
+def _advance(state: RuleState, done: Sequence[tuple[Bounds, list[str]]], now: datetime) -> None:
+    """The state after the good slices ``done``: the watermark at the last one's end."""
+    state.watermark = done[-1][0][1]
+    state.failures = 0
+    state.last_error = None
+    state.alerts_opened += sum(outcomes.count("opened") for _, outcomes in done)
+    state.updated_at = now
+
+
+def _count(run: RuleRun, bounds: Bounds, outcomes: list[str]) -> None:
+    start, end = bounds
+    run.slices += 1
+    run.hits += len(outcomes)
+    run.opened += outcomes.count("opened")
+    run.updated += outcomes.count("updated")
+    run.cooled += outcomes.count("cooled")
+    log.info(
+        "rule %s: slice %s..%s, %d hits (%d opened, %d updated, %d in cooldown)",
+        run.rule,
+        start.isoformat(),
+        end.isoformat(),
+        len(outcomes),
+        outcomes.count("opened"),
+        outcomes.count("updated"),
+        outcomes.count("cooled"),
+    )
+
+
 def evaluate_slice(
     sessions: Sessions,
     rule: RuleDef,
@@ -336,44 +414,86 @@ def evaluate_slice(
 ) -> None:
     """The slice ``(start, end]`` of ``rule`` in one transaction: its hits recorded and the
     watermark moved to ``end``; nothing when the watermark is not at ``start`` (another run moved
-    it meanwhile). The case tests evaluate a case's slice with it."""
-    start, end = bounds
+    it meanwhile). The case tests evaluate a case's slice with it; :func:`run_rule` evaluates
+    the slices of a catch-up the same way, several to a transaction (:func:`_evaluate_batch`)."""
     with sessions() as session:
         _statement_timeout(session, engine.statement_timeout_seconds)
         state = _state(session, rule.id)
-        if state.watermark != start:  # another run moved it meanwhile
+        if state.watermark != bounds[0]:  # another run moved it meanwhile
             session.rollback()
             return
-        hits = list(rule.evaluate(session, context(settings, engine, start, end)))
-        outcomes = [
-            apply_hit(session, rule, settings, hit, evidence_max=engine.evidence_max, now=now)
-            for hit in hits
-        ]
-        state.watermark = end
-        state.failures = 0
-        state.last_error = None
-        state.alerts_opened += outcomes.count("opened")
-        state.updated_at = now
-        failing = active_alert(session, failing_key(rule.id))
-        if failing is not None:
-            resolve(failing, reason=RULE_RUNS_AGAIN, now=now)
-            run.resolved += 1
+        outcomes = _evaluate(session, rule, settings, engine, bounds, now)
+        _advance(state, [(bounds, outcomes)], now)
+        run.resolved += _resolve_failing(session, rule, now)
         session.commit()
-    run.slices += 1
-    run.hits += len(hits)
-    run.opened += outcomes.count("opened")
-    run.updated += outcomes.count("updated")
-    run.cooled += outcomes.count("cooled")
-    log.info(
-        "rule %s: slice %s..%s, %d hits (%d opened, %d updated, %d in cooldown)",
-        rule.id,
-        start.isoformat(),
-        end.isoformat(),
-        len(hits),
-        outcomes.count("opened"),
-        outcomes.count("updated"),
-        outcomes.count("cooled"),
-    )
+    _count(run, bounds, outcomes)
+
+
+@dataclass
+class _Batch:
+    """The slices one transaction evaluated (counted in the run once they are committed)."""
+
+    done: list[tuple[Bounds, list[str]]] = field(default_factory=list)
+    resolved: int = 0
+    #: The failure of the slice that ended the batch (its savepoint rolled back).
+    error: str | None = None
+
+
+def _evaluate_batch(
+    session: Session,
+    state: RuleState | None,
+    rule: RuleDef,
+    settings: RuleSettings,
+    engine: EngineSettings,
+    pending: deque[Bounds],
+    now: datetime,
+    batch: _Batch,
+) -> None:
+    """Slices from the front of ``pending`` (taken off it, recorded in ``batch``) in one
+    transaction of ``session``: at most :data:`BATCH_SLICES`, and no further slice once
+    :data:`BATCH_SECONDS` have passed. ``state``: the rule's state, locked by this transaction;
+    ``None`` in a new transaction, which then locks it after setting the statement timeout, as
+    :func:`evaluate_slice` does. Each slice is what :func:`evaluate_slice` does, in a savepoint:
+    a failing slice is rolled back alone and ends the batch (``error``); the slices before it
+    stay. The first good slice resolves an active ``R20-rules`` alert. Before every slice, the
+    objects the session holds are expired, so each slice reads the database as a session of its
+    own would (the state row excepted: this transaction holds its lock and writes it at the
+    end)."""
+    _statement_timeout(session, engine.statement_timeout_seconds)
+    if state is None:
+        state = _relock(session, rule.id)
+    watermark = state.watermark
+    began = monotonic()
+    taken = 0
+    while pending and taken < BATCH_SLICES and (not taken or monotonic() - began < BATCH_SECONDS):
+        bounds = pending.popleft()
+        taken += 1
+        if watermark != bounds[0]:  # another run moved it before this transaction
+            continue
+        for item in list(session.identity_map.values()):
+            if item is not state:
+                session.expire(item)
+        savepoint = session.begin_nested()
+        try:
+            outcomes = _evaluate(session, rule, settings, engine, bounds, now)
+            resolved = 0 if batch.done else _resolve_failing(session, rule, now)
+            savepoint.commit()
+        except Exception as exc:
+            batch.error = _error_name(exc)
+            log.warning("rule %s: slice from %s failed (%s)", rule.id, bounds[0], batch.error)
+            savepoint.rollback()
+            break
+        batch.resolved += resolved
+        batch.done.append((bounds, outcomes))
+        watermark = bounds[1]
+    if batch.done:
+        _advance(state, batch.done, now)
+
+
+def _count_batch(run: RuleRun, batch: _Batch) -> None:
+    for bounds, outcomes in batch.done:
+        _count(run, bounds, outcomes)
+    run.resolved += batch.resolved
 
 
 def _record_failure(
@@ -450,7 +570,14 @@ def run_rule(
     now: datetime,
     inputs: dict[str, datetime | None],
 ) -> RuleRun:
-    """One rule, one run of the job (the steps of the module text)."""
+    """One rule, one run of the job (the steps of the module text).
+
+    The transaction that takes the rule's state also evaluates the first batch of slices
+    (:func:`_evaluate_batch`) and commits; a longer catch-up goes on batch by batch, each in a
+    transaction of its own. The end of the run (the newest input, a condition's cleared keys)
+    is a transaction of its own, as before #365. What a run leaves is what one transaction per
+    slice left: a slice is kept once it succeeded, the failing one is rolled back alone and
+    recorded, and the next run evaluates it again."""
     run = RuleRun(rule.id)
     horizon = now - engine.lag
     if not runs(rule, settings):
@@ -460,6 +587,7 @@ def run_rule(
             state.updated_at = now
             session.commit()
         return run
+    error: str | None = None
     with sessions() as session:
         state = _state(session, rule.id)
         if state.watermark is None:
@@ -471,23 +599,37 @@ def run_rule(
             state.skipped_until = state.watermark
             run.skipped_until = state.watermark
             log.warning("rule %s: backlog before %s skipped", rule.id, state.watermark.isoformat())
-        watermark = state.watermark
-        session.commit()
-    for bounds in slices(watermark, horizon, step(engine, settings)):
-        try:
-            evaluate_slice(sessions, rule, settings, engine, bounds, now, run)
-        except Exception as exc:
-            error = _error_name(exc)
-            log.warning("rule %s: slice from %s failed (%s)", rule.id, bounds[0], error)
-            _record_failure(sessions, rule, engine, error, now)
-            run.failed = True
-            break
+        pending = deque(slices(state.watermark, horizon, step(engine, settings)))
+        locked: RuleState | None = state
+        if run.started or run.skipped_until is not None:
+            session.commit()  # recorded before any slice is evaluated
+            locked = None
+        while pending:
+            batch = _Batch()
+            try:
+                _evaluate_batch(session, locked, rule, settings, engine, pending, now, batch)
+                session.commit()
+            except Exception as exc:  # the transaction itself failed: its slices are not kept
+                error = batch.error or _error_name(exc)  # a failing slice's error first
+                log.warning("rule %s: a transaction of slices failed (%s)", rule.id, error)
+                session.rollback()
+                break
+            _count_batch(run, batch)
+            if batch.error is not None:
+                error = batch.error
+                break
+            locked = None  # the next batch locks the state in its own transaction
+    if error is not None:
+        _record_failure(sessions, rule, engine, error, now)
+        run.failed = True
     with sessions() as session:
         state = _state(session, rule.id)
-        state.last_run_at = now
+        # The newest input before the state changes, so that the state is written once (the
+        # query would flush a change made before it).
         newest = newest_input(
             session, rule.inputs, now - engine.no_data - engine.max_device_skew, inputs
         )
+        state.last_run_at = now
         if newest is not None and (state.last_input_at is None or newest > state.last_input_at):
             state.last_input_at = newest
         if rule.kind == "condition" and not run.failed and state.watermark == horizon:

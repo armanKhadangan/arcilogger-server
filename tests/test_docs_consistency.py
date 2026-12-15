@@ -76,6 +76,7 @@ from arcilogger_worker.alerts.texts import (
 )
 from arcilogger_worker.cli import _build_parser as worker_parser
 from arcilogger_worker.reports.runner import REPORT_RULE, UNLICENSED_NOTE
+from arcilogger_worker.rules.engine import BATCH_SECONDS, BATCH_SLICES
 from arcilogger_worker.service import default_jobs
 from arcilogger_worker.usage.query import USERS_MAX
 
@@ -900,6 +901,14 @@ def test_correlation_lists_every_worker_job_and_setting() -> None:
     settings = [key for key in DEFAULT_SETTINGS if key.startswith(prefixes)]
     assert [key for key in settings if f"`{key}`" not in text] == []
     assert "not yet in `DEFAULT_SETTINGS`" not in text
+
+
+def test_correlation_gives_the_rule_engines_catch_up_as_the_engine_has_it() -> None:
+    """#365: a rule that is behind evaluates its slices several to a transaction."""
+    text = _flat(_doc("CORRELATION.md"))
+    assert f"in transactions of at most {BATCH_SLICES}, each slice in a savepoint" in text
+    assert f"a transaction that has run {BATCH_SECONDS:g} seconds commits" in text
+    assert "and the rule's window, each in its own transaction" not in text
 
 
 def test_ingest_and_worker_keys_are_documented() -> None:

@@ -1011,3 +1011,44 @@ to the normal site: `port-scan` (R01), `external-scan` (R02), `brute-force` (R03
   A collector that does not report `listening_since` within 30 s of its start leaves the stop
   open with a warning. The collector's status file gains `listening_since` (microseconds, site
   time); the API response models are unchanged (one more element in `facts`).
+
+### #365 (the rule engine's catch-up, 2026-12-14)
+
+- - **W6-A-8: a catch-up evaluates several slices in one transaction.** §2.1.3 step 3 gives every
+  slice a transaction of its own. A rule that is behind (after an outage of the worker or the
+  database) paid seven round trips per slice for it beyond its own statements: the pool's
+  connection check, BEGIN, the statement timeout, the state row `FOR UPDATE`, the lookup of
+  `R20-rules:<ID>`, the watermark's `UPDATE` and COMMIT; R01, R04, R11 and R16 (60-s windows, so
+  60-s slices) made 20 such transactions of every 20 minutes behind. `engine.run_rule` now
+  evaluates up to `BATCH_SLICES` (50) slices in one transaction, each in a savepoint of its own
+  (`SAVEPOINT` and `RELEASE`, two round trips), and a transaction that has run `BATCH_SECONDS` (5
+  s) commits before its next slice. The statement timeout is set and then the state row locked
+  once per transaction, the watermark written once; `R20-rules:<ID>` is looked up after the first
+  good slice of each transaction only (only a failing run opens it, and a failing run evaluates no
+  further slice). Before each slice the session's objects are expired, so a slice reads what a
+  session of its own read. A failing slice rolls back its savepoint alone: the slices before it
+  are committed, the failure is recorded as before (`last_error`, `failures`, `R20-rules` after
+  `rules.failures_alert`), and the next run evaluates it again. The end of the run (the newest
+  input, a condition's cleared keys) stays a transaction of its own. A savepoint takes a
+  subtransaction id only when its slice writes, so a catch-up of quiet slices stays well below the
+  64 PostgreSQL keeps per transaction in shared memory (past them other sessions' visibility
+  checks get slower, never wrong); 5 s bounds how long the console waits for an alert row a
+  catch-up has locked. Only the grouping into transactions changes:
+  `worker/tests/rules/test_rules_catch_up.py` runs the engine and the engine of before (one
+  transaction per slice, kept in the test) over the same backlog, with batches of 50 and of 3 and
+  with a slice failing first and midway, and compares every alert, evidence row, alert event and
+  `rule_state` row and the job's counts; it pins two round trips per slice beyond the rule's own
+  statements. Two differences remain. When a transaction itself fails (the connection is lost),
+  its good slices are lost with it and evaluated again by the next run, with that run's moment as
+  their alerts' `created_at`; one transaction per slice lost only the slice in progress. And
+  `alerts.updated_at`, the database's `now()` of the last write, is the start of the slices'
+  transaction, up to 5 s and one slice earlier than the slice's own transaction would have given;
+  no job reads it, the alert list shows it and can sort by it. Measured on empty tables, every
+  rule 20 minutes behind (108 slices): 1,100 round trips before, 608 after (the engine's
+  statements, BEGIN, COMMIT, ROLLBACK and the pool's connection checks). In
+  `test_the_service_picks_up_a_weekend_backlog` (220 ticks) the profile's `select.select` calls
+  went from 340,267 to 234,277 and `rules.run` from 344.5 s to 324.7 s; the test alone, run back
+  to back on the same machine, took 378.9 s before and 339.6 s after. What remains is the rules'
+  own statements, about 9 ms per slice under that load (R01, measured alone: 7.6 ms per slice, of
+  which planning and execution on the server 0.8 ms; most of the rest is Python building the
+  statement and its cache key).
