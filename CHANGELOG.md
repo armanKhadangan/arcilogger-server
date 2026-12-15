@@ -36,6 +36,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   same save, and a version users already accepted cannot be used again, so everyone accepts the
   new text. Without a stored text nothing changes.
 
+### Changed
+- **Dependencies:** the Python group (fastapi 0.165.1, SQLAlchemy 2.1.9, pydantic 2.14.4, uvicorn
+  0.55.0, reportlab 5.1.3, pyotp 2.12.4, tzdata 2026.6; ruff, mypy, pytest, hypothesis, httpx2),
+  the web runtime group (Radix UI, TanStack Query and Virtual, tailwind-merge, the bundled fonts)
+  and the web tooling group (Vite 7.3.8, Tailwind CSS 4.3.5, Prettier, typescript-eslint, axe)
+  updated on `wave-6` (the contents of Dependabot's update requests against `wave-3`).
+  `publicsuffixlist` stays pinned: its bundled list decides how site visits are grouped, so a new
+  list is a change of its own. Playwright stays at its version until the new browser builds are
+  installed on the test machines.
+
 ### Fixed
 - **Running the installer again for the same version now rewrites the service definitions**, so a
   changed `arcilogger.toml` reaches `ArciWeb.xml` (`[api]` and `[web]`); a repair used to keep the
