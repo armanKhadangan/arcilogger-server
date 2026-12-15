@@ -364,6 +364,16 @@ def test_first_steps_explain_every_alert_code(name: str) -> None:
     assert sorted(codes - documented) == [], f"add these alert codes to {name} section 9"
 
 
+@pytest.mark.parametrize("name", ["ILK-ADIMLAR.md", "FIRST-STEPS.md"])
+def test_first_steps_list_each_alert_code_once(name: str) -> None:
+    """One row per alert code in section 9: two rows for one code read as two alerts, and an
+    administrator looking one up stops at the first."""
+    section = _section(_doc(name), "## 9.", "## 10.")
+    rows = re.findall(r"^\s*\| `([A-Za-z0-9-]+)` \|", section, re.M)
+    assert rows, name
+    assert sorted({code for code in rows if rows.count(code) > 1}) == []
+
+
 SEAL_CONFIG = """
 data_dir = "{data}"
 
@@ -2413,6 +2423,23 @@ def test_operations_manual_lists_every_scheduled_task_with_its_time(name: str) -
         match.group(1): line
         for line in _section(_doc(name), "## 1.", "## 2.").splitlines()
         if (match := re.match(r"\| `([A-Za-z]+)` \|", line))
+    }
+    assert sorted(set(starts) - set(rows)) == []
+    assert [task for task, start in starts.items() if start and start not in rows[task]] == []
+
+
+@pytest.mark.parametrize(
+    ("name", "heading"),
+    [("UYUM-DURUMU.md", "### 4.6 Zamanlanmış görevler"), ("COMPLIANCE-STATUS.md", "### 4.6 ")],
+)
+def test_compliance_guide_has_a_row_for_every_scheduled_task(name: str, heading: str) -> None:
+    """Section 4.6 promises a row for every task of deploy/windows/tasks, as the Sistem page shows
+    one (api system_health); each row names the task's start time."""
+    starts = _task_starts()
+    rows = {
+        match.group(1): line
+        for line in _section(_doc(name), heading, "### 4.7").splitlines()
+        if (match := re.match(r"\| ([A-Za-z]+) \|", line))
     }
     assert sorted(set(starts) - set(rows)) == []
     assert [task for task, start in starts.items() if start and start not in rows[task]] == []

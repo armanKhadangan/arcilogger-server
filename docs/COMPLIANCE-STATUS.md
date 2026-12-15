@@ -752,6 +752,8 @@ settings.
 | Backup | Daily at 01:40 | `finished` of `state\backup\last.json`; "Failed" (`backup_failed`) when its `ok` is not `true` | 26 h | `[backup] enabled = false` |
 | Requests | On event and every 5 minutes | ArciApi cannot read `state\requests` → "Not observable" | — | — |
 | ApplySystem | On event and every 5 minutes | `at` of `admin\system\status.json` | 15 min | browser administration off |
+| Renew | Daily at 02:30 | `last_run.at` of `state\renewal\renewal.json` (after an upgrade, the earlier release's `state\renewal.json` until the first counted run); "Failed" when `last_run.outcome` is `failed` or `refused` (`renew_failed`, `renew_refused`) | 26 h | — |
+| CrlFetch | Daily at 00:30 | `state\crl\index.json`: the newest `fetched_at` of its lists or `at` of its failures; when it records no failure and no `run_failure`, the time it was written; "Failed" with a `run_failure` (`stored_file_unreadable`) or when the index cannot be read (`index_unreadable`) | 26 h | — |
 
 The file names of the verification tasks come from the command itself: `verify --last 2` writes
 `last-last-2.json`, `verify --last 90` writes `last-last-90.json`; on a chain with fewer sealed days
