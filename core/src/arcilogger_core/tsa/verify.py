@@ -126,9 +126,8 @@ def _find_signer(token: Any, signer_info: Any) -> x509.Certificate | None:
                 and asn1_cert.issuer == wanted["issuer"]
             ):
                 return cert
-        elif sid.name == "subject_key_identifier":
-            if asn1_cert.key_identifier == sid.chosen.native:
-                return cert
+        elif sid.name == "subject_key_identifier" and asn1_cert.key_identifier == sid.chosen.native:
+            return cert
     return None
 
 
